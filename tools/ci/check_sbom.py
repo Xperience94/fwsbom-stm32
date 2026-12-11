@@ -8,7 +8,8 @@ The check fails when
   1. placed bytes come from vendor code (Drivers/, Middlewares/, Utilities/) that no linked component
      covers: the SBOM forgot something;
   2. a vendor file the compiler used is not covered by a linked component. Exception: headers of a
-     library whose own .c files put no byte in the image (declarations only, nothing shipped);
+     library whose own .c files put no byte in the image (declarations only, nothing shipped), whether
+     the headers sit next to the sources or in a component fwsbom detected and found not linked;
   3. a component is reported as linked although nothing of it ships: no byte in the ELF, no .c of it
      #included by another object, and (for header-only components) no header used by the compiler;
   4. the linked components or their versions differ from tests/integration/<example>.json (regression).
@@ -95,12 +96,17 @@ def check(package, build, expected_path, deps="auto", update=False):
     errors = []
     missing = {}
     shipped = {os.path.dirname(p) for p, s in used.items() if s}
+    # Components fwsbom found and judged "not linked": their headers may still be used (declarations).
+    unlinked = [os.path.realpath(c.root) for c in comps if c.linked is False and c.kind == "source"]
+    unlinked_shipping = {r for r in unlinked if any(s and under(p, r) for p, s in used.items())}
     for path, size in used.items():
         if owner(path):
             continue
         lib = os.path.dirname(path)
         if not size and lib not in shipped and any(f.endswith(".c") for f in os.listdir(lib)):
             continue  # compiled library, nothing of it placed: its headers alone ship no code
+        if not size and any(under(path, r) and r not in unlinked_shipping for r in unlinked):
+            continue  # same, when the headers sit in another folder than the sources (FileX common/inc)
         key = os.path.relpath(lib, package)
         missing[key] = missing.get(key, 0) + size
     for d, size in sorted(missing.items()):
@@ -108,7 +114,8 @@ def check(package, build, expected_path, deps="auto", update=False):
     for name, root in roots.items():
         ships = any(under(p, root) and (s or p in included_code or name in header_only) for p, s in used.items())
         if not ships:
-            errors.append("reported as linked but nothing of it ships: " + name)
+            why = [e for c in linked if c.name == name for e in c.evidence if e.startswith("included-by:")]
+            errors.append("reported as linked but nothing of it ships: " + name + (" ({})".format(why[0]) if why else ""))
 
     got = {c.name: ("" if c.name in TOOLCHAIN_VERSIONED else c.version) for c in comps if c.linked}
     if update:

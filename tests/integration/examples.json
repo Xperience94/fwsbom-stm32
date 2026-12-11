@@ -45,7 +45,7 @@
     "G0_FatFs_MultiAccess_RTOS": {"package": "G0", "project": "Projects/STM32G0C1E-EV/Applications/FatFs/FatFs_MultiAccess_RTOS/STM32CubeIDE"},
     "G4_USBPD_Consumer": {"package": "G4", "project": "Projects/B-G474E-DPOW1/Applications/USB-PD/USB-PD_Consumer_1port/STM32CubeIDE"},
     "H5_Nx_SNTP_Client": {"package": "H5", "project": "Projects/NUCLEO-H563ZI/Applications/NetXDuo/Nx_SNTP_Client/STM32CubeIDE"},
-    "H7RS_LwIP_HTTP_Server_Netconn_RTOS": {"package": "H7RS", "project": "Projects/NUCLEO-H7S3L8/Applications/LwIP/LwIP_HTTP_Server_Netconn_RTOS/STM32CubeIDE/Appli", "pending": "compile, mais le contrôle signale BSP Common déclaré présent sans code livré : à analyser"},
+    "H7RS_LwIP_HTTP_Server_Netconn_RTOS": {"package": "H7RS", "project": "Projects/NUCLEO-H7S3L8/Applications/LwIP/LwIP_HTTP_Server_Netconn_RTOS/STM32CubeIDE/Appli"},
     "H7_LibJPEG_Decoding": {"package": "H7", "project": "Projects/STM32H743I-EVAL/Applications/LibJPEG/LibJPEG_Decoding/STM32CubeIDE"},
     "H7_SSL_Server": {"package": "H7", "project": "Projects/STM32H743I-EVAL/Applications/mbedTLS/SSL_Server/STM32CubeIDE"},
     "L0_FreeRTOS_Queues": {"package": "L0", "project": "Projects/32L0538DISCOVERY/Applications/FreeRTOS/FreeRTOS_Queues/SW4STM32/STM32L053C8_DISCOVERY"},
@@ -53,17 +53,17 @@
     "L4_FatFs_uSD_DMA_RTOS": {"package": "L4", "project": "Projects/STM32L476G-EVAL/Applications/FatFs/FatFs_uSD_DMA_RTOS/STM32CubeIDE"},
     "L4_USBD_MSC_Standalone": {"package": "L4", "project": "Projects/STM32L476G-EVAL/Applications/USB_Device/MSC_Standalone/STM32CubeIDE"},
     "L5_USBD_CDC_Standalone": {"package": "L5", "project": "Projects/NUCLEO-L552ZE-Q/Applications/USB_Device/CDC_Standalone/STM32CubeIDE"},
-    "MP13_FreeRTOS_Semaphore": {"package": "MP13", "project": "Projects/STM32MP135C-DK/Applications/FreeRTOS/FreeRTOS_Semaphore/STM32CubeIDE", "pending": "Cortex-A7 : le constructeur ne transmet pas encore les options FPU/NEON"},
-    "MP1_OpenAMP_FreeRTOS_echo": {"package": "MP1", "project": "Projects/STM32MP157C-DK2/Applications/OpenAMP/OpenAMP_FreeRTOS_echo/STM32CubeIDE/CM4", "pending": "compile ; OpenAMP / libmetal pas encore détectés"},
-    "MP2_FreeRTOS_ThreadCreation": {"package": "MP2", "project": "Projects/STM32MP215F-DK/Applications/FreeRTOS/FreeRTOS_ThreadCreation/STM32CubeIDE/CM33/NonSecure", "pending": "le constructeur ne résout pas encore les chemins PARENT_LOC de ce projet"},
-    "N6_Nx_PTP_Client": {"package": "N6", "project": "Projects/NUCLEO-N657X0-Q/Applications/NetXDuo/Nx_PTP_Client/STM32CubeIDE", "pending": "projet FSBL sécurisé : l'édition de liens échoue encore"},
+    "MP13_FreeRTOS_Semaphore": {"package": "MP13", "project": "Projects/STM32MP135C-DK/Applications/FreeRTOS/FreeRTOS_Semaphore/STM32CubeIDE"},
+    "MP1_OpenAMP_FreeRTOS_echo": {"package": "MP1", "project": "Projects/STM32MP157C-DK2/Applications/OpenAMP/OpenAMP_FreeRTOS_echo/STM32CubeIDE/CM4"},
+    "MP2_FreeRTOS_ThreadCreation": {"package": "MP2", "project": "Projects/STM32MP215F-DK/Applications/FreeRTOS/FreeRTOS_ThreadCreation/STM32CubeIDE/CM33/NonSecure"},
+    "N6_Nx_PTP_Client": {"package": "N6", "project": "Projects/NUCLEO-N657X0-Q/Applications/NetXDuo/Nx_PTP_Client/STM32CubeIDE"},
     "U0_Fx_SRAM_File_Edit": {"package": "U0", "project": "Projects/NUCLEO-U083RC/Applications/FileX/Fx_SRAM_File_Edit_Standalone/STM32CubeIDE"},
     "U3_Ux_Device_CDC_ACM": {"package": "U3", "project": "Projects/NUCLEO-U345RC-Q/Applications/USBX/Ux_Device_CDC_ACM/STM32CubeIDE"},
     "U5_Nx_MQTT_Client": {"package": "U5", "project": "Projects/B-U585I-IOT02A/Applications/NetXDuo/Nx_MQTT_Client/STM32CubeIDE"},
     "U5_Ux_Device_HID_CDC_ACM": {"package": "U5", "project": "Projects/B-U585I-IOT02A/Applications/USBX/Ux_Device_HID_CDC_ACM/STM32CubeIDE"},
-    "WB0_BLE_Beacon": {"package": "WB0", "project": "Projects/NUCLEO-WB05KZ/Applications/BLE/BLE_Beacon/STM32CubeIDE", "pending": "la cryptolib de STM32_BLE redéfinit uint32_t avec cette chaîne de compilation"},
-    "WBA_BLE_HeartRate": {"package": "WBA", "project": "Projects/NUCLEO-WBA55CG/Applications/BLE/BLE_HeartRate/STM32CubeIDE", "pending": "compile, mais le contrôle signale BSP Common déclaré présent sans code livré : à analyser"},
+    "WB0_BLE_Beacon": {"package": "WB0", "project": "Projects/NUCLEO-WB05KZ/Applications/BLE/BLE_Beacon/STM32CubeIDE"},
+    "WBA_BLE_HeartRate": {"package": "WBA", "project": "Projects/NUCLEO-WBA55CG/Applications/BLE/BLE_HeartRate/STM32CubeIDE", "estimate_extra": {"BSP Common": "Projects/Common/WPAN/Interfaces/app_bsp.c pulls the board BSP headers in under #if CFG_BSP_ON_...; the #include estimate cannot evaluate #if (exact with the compiler's .d files)"}},
     "WB_BLE_HeartRate": {"package": "WB", "project": "Projects/P-NUCLEO-WB55.Nucleo/Applications/BLE/BLE_HeartRate/STM32CubeIDE"},
-    "WL_LoRaWAN_End_Node_LBM": {"package": "WL", "project": "Projects/NUCLEO-WL55JC/Applications/LoRaWAN/LoRaWAN_End_Node_LBM/STM32CubeIDE", "pending": "compile ; 75 ko de la pile LoRaWAN pas encore attribués à un composant"}
+    "WL_LoRaWAN_End_Node_LBM": {"package": "WL", "project": "Projects/NUCLEO-WL55JC/Applications/LoRaWAN/LoRaWAN_End_Node_LBM/STM32CubeIDE"}
   }
 }

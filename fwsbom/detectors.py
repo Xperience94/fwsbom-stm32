@@ -95,7 +95,14 @@ def _mcuboot(text):
     return v + ("-" + extra.group(1) if extra else "")
 
 
-_RELEASE_ENTRY = re.compile(r"\b[vV](\d+\.\d+\.\d+)\s*/\s*\d{1,2}[-\s]+[A-Za-z]+[-\s]+\d{4}")
+def _cmake_version_file(text):
+    # OpenAMP / libmetal VERSION: "VERSION_MAJOR = 1", "VERSION_MINOR = 1", "VERSION_PATCH = 0"
+    parts = [re.search(r"^%s\s*=\s*(\d+)" % k, text, re.M) for k in ("VERSION_MAJOR", "VERSION_MINOR", "VERSION_PATCH")]
+    return ".".join(m.group(1) for m in parts) if all(parts) else None
+
+
+# Not \b: Markdown release notes write "__V1.1.0 / 05-May-2026__" (underscores are word characters).
+_RELEASE_ENTRY = re.compile(r"(?<![A-Za-z0-9.])[vV](\d+\.\d+\.\d+)\s*/\s*\d{1,2}[-\s]+[A-Za-z]+[-\s]+\d{4}")
 
 
 def _dated_release(notes_path):
@@ -127,9 +134,9 @@ def _family_version(text, pattern):
 
 
 def _family_from_file(fname):
-    """stm32h7rsxx_hal.c / stm32h7rsxx.h -> STM32H7RSxx."""
-    m = re.match(r"stm32(\w+?)xx(?:_hal)?\.[ch]$", fname, re.I)
-    return "STM32{}xx".format(m.group(1).upper()) if m else None
+    """stm32h7rsxx_hal.c / stm32h7rsxx.h -> STM32H7RSxx; stm32wb0x_hal.c / stm32wb0x.h -> STM32WB0x."""
+    m = re.match(r"stm32([a-z][a-z0-9]*?)(xx|x)(?:_hal)?\.[ch]$", fname, re.I)
+    return "STM32{}{}".format(m.group(1).upper(), m.group(2).lower()) if m else None
 
 
 def _stm32_hal(text):
@@ -297,6 +304,21 @@ DETECTORS = [
              root_levels=1, license="See package",
              purl="pkg:github/STMicroelectronics/stm32-mw-subghz-phy@v{v}",
              path_hint="/third_party/subghz_phy/release_notes.html"),
+    Detector("Sigfox", "STMicroelectronics / Sigfox", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="See package", purl="pkg:generic/stmicroelectronics/sigfox@{v}",
+             path_hint="/third_party/sigfox/release_notes.html"),
+    # Inter-processor communication of the STM32MP1/MP2 coprocessor firmware. The VERSION file numbering
+    # (1.1.0) is not the release name NVD uses (2021.10.0): no CPE, rather than a wrong one.
+    Detector("OpenAMP", "Linaro / OpenAMP project", "VERSION", _cmake_version_file,
+             root_levels=1, license="BSD-3-Clause", purl="pkg:github/OpenAMP/open-amp@{v}",
+             path_hint="/open-amp/version"),
+    Detector("libmetal", "Linaro / OpenAMP project", "VERSION", _cmake_version_file,
+             root_levels=1, license="BSD-3-Clause", purl="pkg:github/OpenAMP/libmetal@{v}",
+             path_hint="/libmetal/version"),
+    # ST's glue next to them (virtual_driver/virt_uart.c, mw_if/): no version file of its own.
+    Detector("STM32 OpenAMP integration", "STMicroelectronics", "virt_uart.c", _unversioned,
+             root_levels=2, license="See package", purl="pkg:generic/stmicroelectronics/openamp-integration",
+             path_hint="/openamp/virtual_driver/"),
     # No CPE: not checked against the NVD dictionary, so the component is reported as "not checkable".
     Detector("LibJPEG", "Independent JPEG Group", "jversion.h", _libjpeg,
              root_levels=2, license="IJG", purl="pkg:generic/libjpeg@{v}"),
@@ -320,8 +342,8 @@ _HAL = Detector("HAL Driver", "STMicroelectronics", "", _stm32_hal, root_levels=
 _CMSIS_DEVICE = Detector("CMSIS Device", "STMicroelectronics", "", _cmsis_device, root_levels=2,
                          license="Apache-2.0", purl="pkg:github/STMicroelectronics/cmsis-device-{fam}@v{v}",
                          header_only=True)
-_HAL_FILE = re.compile(r"^stm32\w+xx_hal\.[ch]$", re.I)
-_DEVICE_FILE = re.compile(r"^stm32\w+xx\.h$", re.I)
+_HAL_FILE = re.compile(r"^stm32[a-z][a-z0-9]*x_hal\.[ch]$", re.I)  # stm32f4xx_hal.c, stm32wb0x_hal.c
+_DEVICE_FILE = re.compile(r"^stm32[a-z][a-z0-9]*x\.h$", re.I)  # stm32f4xx.h, stm32wb0x.h
 
 
 _ST_MODULE = re.compile(r"(?:^|/)(drivers/bsp/components|drivers/bsp|utilities)/([^/]+)/([^/]+)$")
@@ -352,9 +374,13 @@ def _st_module(path, fname):
         version = _st_release_notes(_read(path))
     elif where == "drivers/bsp" and fname.lower().endswith(".h"):
         version = _family_version(_read(path), r"_*\w+?_BSP_VERSION")
+    elif where == "utilities" and m and fname.lower().endswith(".c"):
+        # A utility with code but no release notes (STM32CubeMP2 Utilities/CoproSync, ResourcesManager):
+        # listed without a version rather than left out; dropped when its release notes give one.
+        version = ""
     else:
         return None
-    return (label, name, version) if version else None
+    return (label, name, version) if version is not None else None
 
 
 def _has_sources(directory):
@@ -381,11 +407,18 @@ def _iter_files(root):
 
 
 def _read(path, limit=200_000):
+    """Text of a source or release-notes file. Some ST release notes are UTF-16 (STM32CubeWL LoRaWAN and
+    SubGHz_Phy): honour a byte-order mark instead of reading them as UTF-8 garbage."""
     try:
-        with open(path, "r", encoding="utf-8", errors="replace") as fh:
-            return fh.read(limit)
+        with open(path, "rb") as fh:
+            raw = fh.read(limit * 2)
     except OSError:
         return ""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = raw.decode("utf-16", errors="replace")
+    else:
+        text = raw.decode("utf-8-sig", errors="replace")
+    return text[:limit].replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _up(path, levels):
@@ -414,7 +447,8 @@ def detect(root: str) -> List[Component]:
             found.setdefault(("{} {}".format(label, name), version, comp_root), Component(
                 name="{} {}".format(label, name), version=version, supplier="STMicroelectronics", root=comp_root,
                 license="See LICENSE.md", header_only=not _has_sources(comp_root),
-                purl="pkg:generic/stmicroelectronics/{}-{}@{}".format(label.lower(), name.lower(), version),
+                purl="pkg:generic/stmicroelectronics/{}-{}".format(label.lower(), name.lower())
+                     + ("@" + version if version else ""),
                 evidence=[os.path.relpath(path, root).replace("\\", "/")]))
             continue
         if fname == "package.xml":
@@ -457,11 +491,11 @@ def detect(root: str) -> List[Component]:
             version = d.parse(text)
             if version is None:
                 continue
-            name, fam = d.name, ""
+            name, fam, repo = d.name, "", ""
             if d in (_HAL, _CMSIS_DEVICE):
-                family = _family_from_file(fname)
+                family = _family_from_file(fname)  # STM32F4xx, STM32WB0x
                 name = "{} {}".format(family, d.name)
-                fam = family[5:-2].lower()
+                fam, repo = family[5:].lower().rstrip("x"), family.lower()
             comp_root = os.path.normpath(_up(path, d.root_levels))
             evidence = [os.path.relpath(path, root).replace("\\", "/")]
             if d in (_HAL, _CMSIS_DEVICE):
@@ -478,7 +512,7 @@ def detect(root: str) -> List[Component]:
             found[key] = Component(
                 name=name, version=version, supplier=d.supplier, root=comp_root,
                 license=d.license,
-                purl=d.purl.format(v=version, fam=fam, repo="stm32{}xx".format(fam)),
+                purl=d.purl.format(v=version, fam=fam, repo=repo),
                 st_modified=_st_modified(comp_root), header_only=d.header_only,
                 cpes=[c.format(v=version, vl=version.lower()) for c in d.cpe],
                 evidence=evidence,

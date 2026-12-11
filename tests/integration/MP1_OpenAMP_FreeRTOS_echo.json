@@ -1,0 +1,11 @@
+{
+  "BSP STM32MP15xx_DISCO": "1.7.0",
+  "CMSIS-Core": "5.3",
+  "FreeRTOS-Kernel": "10.6.2",
+  "OpenAMP": "1.1.0",
+  "STM32 OpenAMP integration": "",
+  "STM32MP1xx CMSIS Device": "1.7.0",
+  "STM32MP1xx HAL Driver": "1.7.0",
+  "libmetal": "1.1.0",
+  "newlib": ""
+}

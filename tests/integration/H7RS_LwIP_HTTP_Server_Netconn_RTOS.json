@@ -1,0 +1,10 @@
+{
+  "BSP lan8742": "1.0.3",
+  "CMSIS-Core": "5.6",
+  "FreeRTOS-Kernel": "10.6.2",
+  "STM32H7RSxx CMSIS Device": "1.2.1",
+  "STM32H7RSxx HAL Driver": "1.2.1",
+  "libgcc": "",
+  "lwIP": "2.2.1",
+  "newlib": ""
+}

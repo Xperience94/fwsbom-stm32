@@ -1,0 +1,11 @@
+{
+  "BSP Common": "7.2.1",
+  "BSP STM32MP13xx_DISCO": "1.2.0",
+  "BSP mcp23x17": "1.0.1",
+  "CMSIS-Core": "5.4",
+  "FreeRTOS-Kernel": "10.6.2",
+  "STM32MP13xx CMSIS Device": "1.2.0",
+  "STM32MP13xx HAL Driver": "1.2.0",
+  "libgcc": "",
+  "newlib": ""
+}

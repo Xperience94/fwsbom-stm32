@@ -155,6 +155,10 @@ def _index_sources(root: str, comp_roots: List[str], skip_dirs: Set[str], compil
             ext = os.path.splitext(f)[1].lower()
             if ext in (".a", ".lib"):
                 archives[f].add(owner)
+                # A prebuilt-only component (STM32CubeWL Sigfox) is "not linked" when the map shows nothing
+                # of its archives, not "unknown".
+                if owner is not None:
+                    has_sources.add(owner)
             if ext in SOURCE_EXT:
                 if owner is not None:
                     has_sources.add(owner)
@@ -216,7 +220,16 @@ def analyse(root: str, map_path: str, comp_roots: List[str], skip_dirs: Set[str]
     return out, has_sources
 
 
-_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^>"]+)[>"]', re.M)
+_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re.M)
+# C library / POSIX / compiler headers: <unistd.h> must not be resolved by name to a same-named file in the
+# tree (lwIP ships a Windows test stub unistd.h that includes <io.h>, which matched the BSP's io.h).
+_SYSTEM_HEADERS = frozenset("""
+    assert.h complex.h ctype.h errno.h fenv.h float.h inttypes.h iso646.h limits.h locale.h math.h setjmp.h
+    signal.h stdalign.h stdarg.h stdatomic.h stdbool.h stddef.h stdint.h stdio.h stdlib.h stdnoreturn.h
+    string.h strings.h tgmath.h threads.h time.h uchar.h wchar.h wctype.h unistd.h fcntl.h io.h malloc.h
+    alloca.h pthread.h sched.h semaphore.h dirent.h poll.h termios.h netdb.h getopt.h libgen.h memory.h
+    windows.h winsock2.h ws2tcpip.h direct.h process.h conio.h arm_acle.h arm_neon.h arm_cmse.h
+    """.split())
 
 
 def _closest(cur: str, candidates: List[str]) -> List[str]:
@@ -251,9 +264,14 @@ def included_files(root: str, sources: Set[str], skip_dirs: Set[str] = frozenset
                 text = fh.read(1_000_000)
         except OSError:
             continue
-        for inc in _INCLUDE.findall(text):
+        for bracket, inc in _INCLUDE.findall(text):
             near = os.path.normpath(os.path.join(os.path.dirname(cur), inc))
-            targets = [near] if os.path.isfile(near) else _closest(cur, by_name.get(os.path.basename(inc).lower(), []))
+            if os.path.isfile(near):
+                targets = [near]
+            elif bracket == "<" and (inc.lower() in _SYSTEM_HEADERS or inc.startswith(("sys/", "machine/", "bits/"))):
+                targets = []  # the toolchain's header, not a file of the tree
+            else:
+                targets = _closest(cur, by_name.get(os.path.basename(inc).lower(), []))
             for t in targets:
                 t = os.path.normpath(t)
                 if t not in seen:

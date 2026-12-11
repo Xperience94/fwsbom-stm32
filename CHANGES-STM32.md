@@ -30,6 +30,11 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | (0.4.0+stm32.3) Archive précompilée rangée dans un composant connu (`USBPDCORE_*.a` de la bibliothèque USB-PD) présentée comme un fichier anonyme | Comptée avec le composant. Corrigé dans 0.4.0+stm32.4 |
 | (0.4.0+stm32.4) Macro de version de la HAL ou de CMSIS Device que ST n'a pas mise à jour (STM32U0 1.3.0 : HAL à 1.0.0, CMSIS Device à 1.2.0) | Les release notes du pilote font foi ; les deux sources sont citées. Corrigé dans 0.4.0+stm32.5 |
 | (0.4.0+stm32.4) `Utilities` rangés un niveau plus bas (`Utilities/lpm/tiny_lpm` du STM32WB) non détectés | Détectés. Corrigé dans 0.4.0+stm32.5 |
+| (0.4.0+stm32.5) Release notes encodées en UTF-16 (LoRaWAN et SubGHz_Phy du STM32WL) lues comme du texte illisible : les deux piles (85 ko) manquaient | Encodage reconnu par sa marque d'ordre d'octets. Corrigé dans 0.4.0+stm32.6 |
+| (0.4.0+stm32.5) Composant sans aucun fichier de code (dossier Sigfox du STM32CubeWL 1.6.0, documentation seule), ou fait uniquement d'archives `.a` inutilisées : « ? » au lieu de « non lié », donc gardé par `--linked-only` | « non lié ». Corrigé dans 0.4.0+stm32.6 |
+| (0.4.0+stm32.5) HAL et CMSIS Device des familles à un seul `x` (`stm32wb0x_hal.c`, STM32WB0) non détectés | Détectés. Corrigé dans 0.4.0+stm32.6 |
+| (0.4.0+stm32.5) `Utilities` avec du code mais sans release notes (CoproSync, ResourcesManager du STM32MP2) absents | Listés sans version. Corrigé dans 0.4.0+stm32.6 |
+| (0.4.0+stm32.5) Estimation par `#include` : un en-tête système (`<unistd.h>`, `<io.h>`) résolu vers un fichier de même nom de l'arborescence, d'où un composant en trop | En-têtes système ignorés. Corrigé dans 0.4.0+stm32.6 |
 
 ## Ajouts
 
@@ -41,6 +46,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 - CMSIS Device, LibJPEG, packs X-CUBE du `.ioc`, newlib et libgcc.
 - Eclipse ThreadX USBX, FileX et LevelX ; bibliothèque USB-PD de ST (cœur et partie propre au composant).
 - Piles sans fil de ST : `STM32_WPAN` (WB, WBA), `STM32_BLE` (WB0), LoRaWAN et SubGHz_Phy (WL).
+- OpenAMP et libmetal (coprocesseurs des MPU), intégration OpenAMP de ST, Sigfox (WL).
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.
 - `fwsbom:st-modified` : date de la dernière modification de ST, lue dans `st_readme.txt`.
@@ -75,6 +81,6 @@ FWSBOM_EXAMPLES=F4_SSL_Server python3 -m unittest -v tests/integration/test_stm3
 - `.map` GNU ld uniquement : Keil et IAR ne sont pas gérés.
 - LTO : testé seulement avec un fichier `.map` simulé.
 - `--scan` n'a pas été testé en ligne.
-- LibJPEG, HAL, CMSIS, LevelX, USB et USB-PD n'ont pas de CPE : aucune recherche de CVE automatique.
-- Les tests d'intégration couvrent 19 familles avec des exemples de ST ; pas encore de projet CubeMX utilisateur, ni de projet à deux images (TrustZone, FSBL) ou double cœur. Voir docs/tests.md pour les familles en cours et celles qui ne sont pas testables.
+- LibJPEG, HAL, CMSIS, LevelX, USB, USB-PD, piles sans fil de ST, OpenAMP et libmetal n'ont pas de CPE utilisable : aucune recherche de CVE automatique (pour OpenAMP, le NVD utilise des noms de version datés, 2021.10.0, que le fichier VERSION ne donne pas).
+- Les tests d'intégration couvrent 27 familles avec des exemples de ST ; pas encore STM32G5 (STM32Cube 2) ni STM32V8 (pas de package public), ni de projet CubeMX utilisateur. Voir docs/tests.md.
 - Sans fichiers `.d`, le suivi des `#include` ignore les `#if` : il peut lister un composant en trop.

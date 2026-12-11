@@ -1,0 +1,14 @@
+{
+  "BSP STM32WLxx_Nucleo": "1.3.1",
+  "CMSIS-Core": "5.6",
+  "STM32 LoRaWAN": "1.1.0",
+  "STM32 SubGHz_Phy": "1.5.0",
+  "STM32WLxx CMSIS Device": "1.4.0",
+  "STM32WLxx HAL Driver": "1.6.0",
+  "Utilities adv_trace": "1.3.0",
+  "Utilities misc": "1.1.2",
+  "Utilities timer": "1.3.0",
+  "Utilities tiny_lpm": "1.4.2",
+  "libgcc": "",
+  "newlib": ""
+}

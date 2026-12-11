@@ -112,6 +112,16 @@ class LinkageTest(Tree):
                                       detectors.detect("cubef4"), depfiles=deps)
             self.assertIs({c.name: c for c in comps}["CMSIS-Core"].linked, True, deps)
 
+    def test_system_header_is_not_resolved_to_a_tree_file(self):
+        # STM32CubeH7RS / WBA: lwIP's Windows test stub unistd.h includes <io.h>, which the #include estimate
+        # matched to Drivers/BSP/Components/Common/io.h: BSP Common was reported for nothing.
+        self.put("Drivers/BSP/Components/Common/Release_Notes.html", "V7.3.0 / 07-March-2025")
+        self.put("Drivers/BSP/Components/Common/io.h")
+        self.put("Middlewares/LwIP/contrib/ports/win32/check/unistd.h", "#include <io.h>\n")
+        self.put("Core/Src/main.c", "#include <unistd.h>\n#include <stdio.h>\n")
+        got, _ = self.run_map(" .text.main 0x08001000 0x40 ./Core/Src/main.o\n", depfiles=None)
+        self.assertIs(got["BSP Common"].linked, False)
+
     def test_same_named_header_resolves_to_the_nearest_one(self):
         self.put("Drivers/BSP/Components/ampire480272/Release_Notes.html", "V1.0.4")
         self.put("Drivers/BSP/Components/ampire480272/ampire480272.h")
@@ -153,6 +163,21 @@ class LinkageTest(Tree):
         self.assertEqual(got["STM32 USB-PD Device Library"].version, "3.3.0")
         self.assertNotIn("USBPDCORE_NOPD_CM33_wc32.a", got)
 
+    def test_component_without_code_is_not_linked(self):
+        # STM32CubeWL 1.6.0: Middlewares/Third_Party/Sigfox holds only README and release notes.
+        self.put("Middlewares/Third_Party/Sigfox/Release_Notes.html", "V1.10.0 / 20-May-2026")
+        self.put("Middlewares/Third_Party/Sigfox/README.md")
+        got, _ = self.run_map(" .text.main 0x08001000 0x40 ./Core/Src/main.o\n")
+        self.assertIs(got["Sigfox"].linked, False)
+
+    def test_unused_prebuilt_only_component_is_not_linked(self):
+        # STM32CubeWL Sigfox ships as headers + .a only: unused, it was reported "?" and kept by --linked-only.
+        self.put("Middlewares/Third_Party/Sigfox/Release_Notes.html", "V1.10.0 / 20-May-2026")
+        self.put("Middlewares/Third_Party/Sigfox/SigfoxLib/sigfox_api.h")
+        self.put("Middlewares/Third_Party/Sigfox/SigfoxLib/sigfox_cm4.a")
+        got, _ = self.run_map(" .text.main 0x08001000 0x40 ./Core/Src/main.o\n")
+        self.assertIs(got["Sigfox"].linked, False)
+
 
 class DetectTest(Tree):
     def test_bsp_utilities_and_package(self):
@@ -183,6 +208,20 @@ class DetectTest(Tree):
         self.put("Utilities/Log/Release_Notes.html", "<b>V1.0.4</b>&nbsp;/&nbsp;07-April-2023")
         self.assertEqual(self.versions(), {"BSP tcpp0203": "1.2.2", "Utilities Log": "1.0.4"})
 
+    def test_single_x_family_names(self):
+        # STM32WB0: stm32wb0x_hal.h / stm32wb0x.h (one x). The HAL (7.6 kB of BLE_Beacon) was not detected.
+        self.put("Drivers/STM32WB0x_HAL_Driver/Inc/stm32wb0x_hal.h", "".join(
+            "#define __STM32WB0x_HAL_VERSION_{} (0x{:02X}U)\n".format(p, n)
+            for p, n in (("MAIN", 1), ("SUB1", 5), ("SUB2", 0), ("RC", 0))))
+        self.put("Drivers/CMSIS/Device/ST/STM32WB0x/Include/stm32wb0x.h", "".join(
+            "#define __STM32WB0x_CMSIS_VERSION_{} (0x{:02X}U)\n".format(p, n)
+            for p, n in (("MAIN", 1), ("SUB1", 4), ("SUB2", 0))))
+        comps = {c.name: c for c in detectors.detect(self.root)}
+        self.assertEqual(comps["STM32WB0x HAL Driver"].version, "1.5.0")
+        self.assertEqual(comps["STM32WB0x HAL Driver"].purl,
+                         "pkg:github/STMicroelectronics/stm32wb0x-hal-driver@v1.5.0")
+        self.assertEqual(comps["STM32WB0x CMSIS Device"].version, "1.4.0")
+
     def test_stale_hal_version_macro(self):
         # STM32CubeU0 1.3.0: stm32u0xx_hal.c still defines 1.0.0, the driver's release notes say V1.3.0.
         hal = "Drivers/STM32U0xx_HAL_Driver/"
@@ -193,12 +232,39 @@ class DetectTest(Tree):
         self.assertEqual(comp.version, "1.3.0")
         self.assertEqual(comp.evidence, [hal + "Src/stm32u0xx_hal.c", hal + "Release_Notes.html"])
 
+    def test_openamp_and_libmetal(self):
+        # STM32CubeMP1 OpenAMP_FreeRTOS_echo: 4.3 kB of OpenAMP / libmetal belonged to no component.
+        for lib in ("open-amp", "libmetal"):
+            self.put("Middlewares/Third_Party/OpenAMP/{}/VERSION".format(lib),
+                     "VERSION_MAJOR = 1\nVERSION_MINOR = 1\nVERSION_PATCH = 0\n")
+        self.assertEqual(self.versions(), {"OpenAMP": "1.1.0", "libmetal": "1.1.0"})
+
+    def test_utf16_release_notes(self):
+        # STM32CubeWL 1.6.0: LoRaWAN and SubGHz_Phy release notes are UTF-16 with a BOM; they read as garbage
+        # in UTF-8 and both stacks (85 kB of the LoRaWAN_End_Node_LBM image) were missing from the SBOM.
+        path = self.put("Middlewares/Third_Party/LoRaWAN/Release_Notes.html")
+        with open(path, "wb") as fh:
+            fh.write("<label>V1.1.0 /\r\n05-May-2026</label>".encode("utf-16"))
+        self.assertEqual(self.versions(), {"STM32 LoRaWAN": "1.1.0"})
+
     def test_stm32wl_subghz_stacks(self):
         # STM32CubeWL LoRaWAN_End_Node_LBM: 78 kB of LoRaWAN / SubGHz_Phy code belonged to no component.
         self.put("Middlewares/Third_Party/LoRaWAN/Release_Notes.html", "<b>V1.1.0 / 05-May-2026</b>")
         self.put("Middlewares/Third_Party/LoRaWAN/smtc_modem_core/lorawan_api/lorawan_api.c")
         self.put("Middlewares/Third_Party/SubGHz_Phy/Release_Notes.html", "<b>V1.5.0 / 05-May-2026</b>")
         self.assertEqual(self.versions(), {"STM32 LoRaWAN": "1.1.0", "STM32 SubGHz_Phy": "1.5.0"})
+
+    def test_utility_without_release_notes(self):
+        # STM32CubeMP2: Utilities/ResourcesManager has code (1 kB in the image) but no release notes.
+        self.put("Utilities/ResourcesManager/res_mgr.c")
+        self.put("Utilities/ResourcesManager/res_mgr.h")
+        self.put("Utilities/Log/lcd_log.c")
+        self.put("Utilities/Log/Release_Notes.html", "V1.0.4 / 07-April-2023")
+        comps = {c.name: c for c in detectors.detect(self.root)}
+        self.assertEqual({n: c.version for n, c in comps.items()},
+                         {"Utilities ResourcesManager": "", "Utilities Log": "1.0.4"})
+        self.assertEqual(comps["Utilities ResourcesManager"].purl,
+                         "pkg:generic/stmicroelectronics/utilities-resourcesmanager")
 
     def test_nested_utility(self):
         # STM32CubeWB: Utilities/lpm/tiny_lpm (136 bytes in BLE_HeartRate) was not covered by any component.

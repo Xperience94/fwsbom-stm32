@@ -92,11 +92,18 @@ Middlewares reconnus dans les packages STM32Cube :
 
 | Packages « classiques » (F0 à F7, G0, G4, H7, L0 à L5…) | Packages Eclipse ThreadX / Azure RTOS (C0, U0, U3, U5, H5…) | Packages sans fil (WB, WBA, WB0, WL) |
 |---|---|---|
-| FreeRTOS, lwIP, Mbed TLS, FatFs, LibJPEG, bibliothèques USB Device, USB Host et USB-PD de ST | ThreadX, NetX Duo (et NX Secure), USBX, FileX, LevelX | `STM32_WPAN` (BLE, Thread, Zigbee), `STM32_BLE`, LoRaWAN, SubGHz_Phy |
+| FreeRTOS, lwIP, Mbed TLS, FatFs, LibJPEG, bibliothèques USB Device, USB Host et USB-PD de ST | ThreadX, NetX Duo (et NX Secure), USBX, FileX, LevelX | `STM32_WPAN` (BLE, Thread, Zigbee), `STM32_BLE`, LoRaWAN, SubGHz_Phy, Sigfox |
+
+Sur les MPU (MP1, MP2), le firmware du coprocesseur Cortex-M ajoute OpenAMP, libmetal et l'intégration OpenAMP de ST.
 
 Une bibliothèque précompilée (`.a`) rangée dans le dossier d'un composant connu est comptée avec ce
 composant : par exemple l'archive `USBPDCORE_*.a` avec la bibliothèque USB-PD. Une archive hors de tout
-composant connu apparaît sous son nom de fichier, avec `fwsbom:kind` = `prebuilt`.
+composant connu apparaît sous son nom de fichier, avec `fwsbom:kind` = `prebuilt`. Un composant dont aucune
+archive ni source n'apparaît dans le `.map` est « non lié », et un dossier sans aucun fichier de code (une
+documentation seule) aussi.
+
+Certains composants n'ont aucune version publiée (utilitaires de ST sans release notes, intégration
+OpenAMP de ST) : ils figurent dans le SBOM sans version plutôt que d'en être absents.
 
 ## 5. Exploiter le SBOM
 
@@ -121,9 +128,11 @@ composant connu apparaît sous son nom de fichier, avec `fwsbom:kind` = `prebuil
 
 - `.map` GNU ld uniquement (pas Keil, pas IAR).
 - LTO : quand l'éditeur de liens fait de la LTO, la présence des composants est « inconnue » (`?`).
-- HAL, CMSIS, LibJPEG, LevelX et les bibliothèques USB et USB-PD de ST n'ont pas de CPE : pas de
-  recherche de CVE automatique pour eux.
-- Testé sur de vrais builds de 19 familles (C0, F0, F1, F2, F3, F4, F7, G0, G4, H5, H7, L0, L1, L4, L5,
-  U0, U3, U5, WB). H7RS, N6, WBA, WB0, WL et les MPU sont en cours ; G5 et V8 ne sont pas testables pour
-  l'instant ; les projets à deux images (TrustZone, FSBL + application) et double cœur ne sont pas
-  couverts (voir [tests.md](tests.md)).
+- HAL, CMSIS, LibJPEG, LevelX, les bibliothèques USB, USB-PD et sans fil de ST, OpenAMP et libmetal
+  n'ont pas de CPE utilisable : pas de recherche de CVE automatique pour eux.
+- Testé sur de vrais builds de 27 familles : toutes les familles STM32 qui ont un package STM32Cube
+  public, sauf STM32G5 (nouvelle organisation « STM32Cube 2 », pas encore prise en charge). STM32V8 n'a pas
+  de package public. Voir [tests.md](tests.md).
+- Sans fichiers `.d`, l'estimation par `#include` peut lister un composant en trop quand un `#if` l'écarte
+  à la compilation (cas connu : `BSP Common` sur l'exemple BLE du STM32WBA). Avec les `.d` de
+  STM32CubeIDE, le résultat est exact.

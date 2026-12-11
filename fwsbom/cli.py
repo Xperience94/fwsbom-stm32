@@ -31,6 +31,15 @@ def _newlib_version(archives):
     return ""
 
 
+_CODE_EXT = (".c", ".h", ".s", ".cpp", ".hpp", ".a", ".lib", ".o")
+
+
+def _has_code(directory):
+    """Does the component folder hold any code at all? STM32CubeWL 1.6.0 keeps a Sigfox folder with only its
+    release notes: nothing of it can be in the image."""
+    return any(f.lower().endswith(_CODE_EXT) for _, _, fs in os.walk(directory) for f in fs)
+
+
 def _apply_map(root, map_path, comps, compile_commands=None, depfiles="auto"):
     """Set .linked on each component and append what only the linker knows: toolchain and prebuilt libraries.
 
@@ -45,6 +54,8 @@ def _apply_map(root, map_path, comps, compile_commands=None, depfiles="auto"):
     for i, c in enumerate(src):
         c.linked = None if c.header_only else mapfile.verdict(i, link, has_sources)
         c.linked_bytes = link.sizes.get(i)
+        if c.linked is None and not link.lto and not _has_code(c.root):
+            c.linked = False
     if not link.lto and link.sources:
         # Code can ship without an object of its own: ST's LCD drivers #include the font .c files, and
         # header-only parts (CMSIS, BSP component headers) never appear in the map at all.

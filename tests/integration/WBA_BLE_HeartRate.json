@@ -1,0 +1,12 @@
+{
+  "BSP STM32WBAxx_Nucleo": "1.2.1",
+  "CMSIS-Core": "5.6",
+  "STM32 WPAN": "2.11.0",
+  "STM32WBAxx CMSIS Device": "1.11.0",
+  "STM32WBAxx HAL Driver": "1.11.0",
+  "Utilities sequencer": "1.12.1",
+  "Utilities tim_serv": "1.4.0",
+  "Utilities tiny_lpm": "1.5.2",
+  "libgcc": "",
+  "newlib": ""
+}

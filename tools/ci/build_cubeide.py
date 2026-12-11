@@ -42,7 +42,7 @@ def _options(ide):
 
 def cpu_flags(ide):
     """-mcpu/-mfpu/-mfloat-abi from the project's MCU, FPU and float ABI options."""
-    mcu = fpu = abi = ""
+    mcu = fpu = abi = iset = ""
     for sc, value, _ in _options(ide):
         if sc.endswith(("option.target_mcu", "gnu.cross.mcu")):
             mcu = value
@@ -50,12 +50,20 @@ def cpu_flags(ide):
             fpu = value.rsplit(".", 1)[-1] if "value." in value or "cross.fpu." in value else value
         elif sc.endswith(("option.floatabi", "gnu.cross.floatabi")):
             abi = value.rsplit(".", 1)[-1]
+        elif sc.endswith("option.instructionset"):
+            iset = value.rsplit(".", 1)[-1]
     core = next((c for prefix, c in CORES if mcu.upper().startswith(prefix)), None)
     if core is None:
         raise RuntimeError("unknown MCU {!r} in {}".format(mcu, ide))
-    flags = ["-mcpu=" + core] + ([] if core.startswith("cortex-a") else ["-mthumb"])
+    if core.startswith("cortex-a"):  # Cortex-A (STM32MP13 bare metal): ARM or Thumb-2 as the project says
+        flags = ["-mcpu=" + core, "-marm" if iset == "arm" else "-mthumb"]
+    else:
+        flags = ["-mcpu=" + core, "-mthumb"]
     if fpu and fpu not in ("no", "none") and abi in ("hard", "softfp"):
         flags += ["-mfpu=" + fpu, "-mfloat-abi=" + abi]
+    elif core.startswith("cortex-a") and abi in ("hard", "softfp"):
+        # "FPU: none" with a hard-float ABI: CubeIDE leaves -mfpu out and lets GCC pick the core's FPU
+        flags += ["-mfpu=auto", "-mfloat-abi=" + abi]
     else:
         flags += ["-mfloat-abi=soft"]
     return flags
@@ -82,26 +90,29 @@ def excluded(ide):
 
 def _locator(ide):
     """Resolves Eclipse location URIs: PARENT-3-PROJECT_LOC/x, ${PARENT-3-PROJECT_LOC}/x, PARENT_LOC, and the
-    project's own path variables (<variableList> in .project, e.g. copy_PARENT = ${PARENT-3-PROJECT_LOC})."""
+    project's own path variables (<variableList> in .project, e.g. copy_PARENT = ${PARENT-3-PROJECT_LOC}).
+
+    PARENT_LOC is the location of the link's parent resource: for a link named Drivers/HAL/x.c in virtual
+    folders, the project location plus Drivers/HAL (STM32CubeMP2 writes PARENT-10-PARENT_LOC/Drivers/...)."""
     root = ET.parse(os.path.join(ide, ".project")).getroot()
     variables = {v.findtext("name"): v.findtext("value") or "" for v in root.iter("variable")}
 
-    def var(name, depth=0):
+    def var(name, link_name, depth):
         if name == "PROJECT_LOC":
             return ide
         if name == "PARENT_LOC":
-            return os.path.dirname(ide)
+            return os.path.join(ide, *os.path.dirname(link_name or "").split("/"))
         if name in variables and depth < 10:
-            return resolve(variables[name], depth + 1)
+            return resolve(variables[name], link_name, depth + 1)
         raise KeyError(name)
 
-    def resolve(uri, depth=0):
+    def resolve(uri, link_name=None, depth=0):
         uri = uri.replace("$%7B", "${").replace("%7D", "}")
         m = re.match(r"\$?\{?(?:PARENT-(\d+)-)?([A-Za-z_][\w]*)\}?(?:/(.*))?$", uri)
         if not m:
             return uri
         try:
-            base = var(m.group(2), depth)
+            base = var(m.group(2), link_name, depth)
         except KeyError:
             return uri
         base = os.path.join(base, *[".."] * int(m.group(1) or 0))
@@ -114,8 +125,8 @@ def sources(ide):
     resolve = _locator(ide)
     for link in ET.parse(os.path.join(ide, ".project")).getroot().iter("link"):
         uri = link.findtext("locationURI") or link.findtext("location") or ""
-        path = resolve(uri)
         name = link.findtext("name")
+        path = resolve(uri, name)
         if link.findtext("type") == "2":  # a linked folder: everything in it is built, minus the exclusions
             if os.path.isdir(path):
                 out += _walk(path, name)
@@ -140,15 +151,21 @@ def _path(ide, p):
     return os.path.normpath(p if os.path.isabs(p) else os.path.join(ide, "Debug", p))
 
 
-def flags(ide):
+def flags(ide, assembler=False):
+    """Compiler flags of the C files, or of the assembly files: CubeIDE gives those their own include paths
+    and defines (STM32CubeN6: TX_SINGLE_MODE_SECURE=1 only for the ThreadX port .S), added to the C ones."""
     inc, defs, extra = [], [], []
+    c_inc = ("c.compiler.option.includepaths", "gnu.c.compiler.option.include.paths")
+    c_def = ("c.compiler.option.definedsymbols", "gnu.c.compiler.option.preprocessor.def.symbols")
+    asm_inc = ("assembler.option.includepaths", "gnu.both.asm.option.include.paths")
+    asm_def = ("assembler.option.definedsymbols", "gnu.both.asm.option.preprocessor.def.symbols")
     for sc, value, vals in _options(ide):
         if sc.endswith("c.compiler.option.mcmse") and value == "true":  # TrustZone secure project
             extra.append("-mcmse")
-        if sc.endswith(("c.compiler.option.includepaths", "gnu.c.compiler.option.include.paths")):
-            inc += vals
-        elif sc.endswith(("c.compiler.option.definedsymbols", "gnu.c.compiler.option.preprocessor.def.symbols")):
-            defs += vals
+        if sc.endswith(c_inc) or (assembler and sc.endswith(asm_inc)):
+            inc += [v for v in vals if v not in inc]
+        elif sc.endswith(c_def) or (assembler and sc.endswith(asm_def)):
+            defs += [v for v in vals if v not in defs]
     return extra + ["-I" + _path(ide, i) for i in inc] + ["-D" + d.replace("&quot;", '"') for d in defs]
 
 
@@ -183,7 +200,8 @@ def build(ide, out, extra=()):
     ide, out = os.path.abspath(ide), os.path.abspath(out)
     os.makedirs(out, exist_ok=True)
     cpu = cpu_flags(ide)
-    common = cpu + ["-Os", "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + list(extra) + flags(ide)
+    base = cpu + ["-Os", "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + list(extra)
+    c_flags, asm_flags = base + flags(ide), base + flags(ide, assembler=True)
 
     def cc(item):
         name, path = item
@@ -191,7 +209,8 @@ def build(ide, out, extra=()):
         os.makedirs(os.path.dirname(os.path.join(out, obj)), exist_ok=True)
         # STM32CubeIDE runs .s files through the preprocessor too (some include headers or use #if)
         lang = ["-x", "assembler-with-cpp"] if path.endswith(".s") else []
-        r = subprocess.run(["arm-none-eabi-gcc", *common, *lang, "-c", path, "-o", obj],
+        opts = asm_flags if path.endswith((".s", ".S")) else c_flags
+        r = subprocess.run(["arm-none-eabi-gcc", *opts, *lang, "-c", path, "-o", obj],
                            cwd=out, capture_output=True, text=True)
         return obj, r.returncode, r.stderr
 

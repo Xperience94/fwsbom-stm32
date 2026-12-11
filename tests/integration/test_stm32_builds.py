@@ -73,6 +73,7 @@ def fwsbom(package, map_path, name, out):
 @unittest.skipIf(NO_GCC, NO_GCC)
 class Example(unittest.TestCase):
     example = None  # set by the generated subclasses
+    maxDiff = None  # show every difference, not a truncated diff
 
     @classmethod
     def setUpClass(cls):
@@ -119,7 +120,15 @@ class Example(unittest.TestCase):
     def check_binary(self, deps):
         r = check_sbom.check(self.root, self.build, self.expected_file, deps=deps)
         print("\n  [{} | {}] {}".format(self.example, deps or "#include", r["summary"]), file=sys.stderr)
-        self.assertEqual(r["errors"], [])
+        errors = r["errors"]
+        if deps is None:
+            # Known over-estimates of the #include mode (it cannot evaluate #if), listed with their reason in
+            # examples.json under "estimate_extra". Only an extra component is tolerated, never a missing one.
+            extra = CONFIG["examples"][self.example].get("estimate_extra", {})
+            tolerated = ["reported as linked but nothing of it ships: " + n for n in extra] + [
+                "expected {}=None, got ".format(n) for n in extra]
+            errors = [e for e in errors if not any(e.startswith(t) for t in tolerated)]
+        self.assertEqual(errors, [], "\n" + "\n".join(errors))
 
     def test_sbom_matches_binary_with_depfiles(self):
         self.check_binary("auto")

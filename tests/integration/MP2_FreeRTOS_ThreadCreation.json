@@ -1,0 +1,12 @@
+{
+  "BSP STM32MP215F-DK": "1.4.0",
+  "BSP stpmic2l": "1.0.0",
+  "CMSIS-Core": "5.6",
+  "FreeRTOS-Kernel": "10.6.2",
+  "STM32MP2xx CMSIS Device": "1.4.0",
+  "STM32MP2xx HAL Driver": "1.4.0",
+  "Utilities CoproSync": "",
+  "Utilities ResourcesManager": "",
+  "libgcc": "",
+  "newlib": ""
+}
