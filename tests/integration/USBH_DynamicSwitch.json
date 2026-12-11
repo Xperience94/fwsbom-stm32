@@ -1,0 +1,17 @@
+{
+  "BSP Common": "4.0.1",
+  "BSP STM324x9I_EVAL": "3.0.4",
+  "BSP ampire480272": "1.0.4",
+  "BSP ampire640480": "1.0.4",
+  "BSP stmpe1600": "1.1.2",
+  "BSP stmpe811": "2.0.3",
+  "CMSIS-Core": "5.6",
+  "FatFs": "R0.12c",
+  "STM32 USB Host Library": "3.5.5",
+  "STM32F4xx CMSIS Device": "2.6.12",
+  "STM32F4xx HAL Driver": "1.8.6",
+  "Utilities Fonts": "1.0.3",
+  "Utilities Log": "1.0.4",
+  "libgcc": "",
+  "newlib": ""
+}

@@ -1,0 +1,13 @@
+{
+  "BSP Common": "4.0.1",
+  "BSP STM324x9I_EVAL": "3.0.4",
+  "BSP stmpe1600": "1.1.2",
+  "CMSIS-Core": "5.6",
+  "FatFs": "R0.12c",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32 USB Host Library": "3.5.5",
+  "STM32F4xx CMSIS Device": "2.6.12",
+  "STM32F4xx HAL Driver": "1.8.6",
+  "libgcc": "",
+  "newlib": ""
+}

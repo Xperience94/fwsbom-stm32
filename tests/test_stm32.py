@@ -94,6 +94,24 @@ class LinkageTest(Tree):
         got, _ = self.run_map(" .text.main 0x08001000 0x40 ./Core/Src/main.o\n")
         self.assertIs(got["CMSIS-Core"].linked, True)
 
+    def test_relative_root_with_absolute_depfile_paths(self):
+        # "fwsbom cubef4 --map build/firmware.map": gcc writes absolute paths in the .d files, the root is
+        # relative. Header-only components used to drop out of the SBOM in exactly this (CI) invocation.
+        self.put("cubef4/Drivers/CMSIS/Include/cmsis_version.h",
+                 "#define __CM_CMSIS_VERSION_MAIN (5U)\n#define __CM_CMSIS_VERSION_SUB (6U)\n")
+        core = self.put("cubef4/Drivers/CMSIS/Include/core_cm4.h", '#include "cmsis_version.h"\n')
+        main_c = self.put("cubef4/Core/Src/main.c", "#include <core_cm4.h>\n")
+        self.put("build/main.d", "main.o: {} {}\n".format(main_c, core))
+        self.put("build/firmware.map", HEAD + " .text.main 0x08001000 0x40 {}\n".format(
+            os.path.join(self.root, "build", "main.o")))
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        for deps in ("auto", None):
+            comps, _ = cli._apply_map("cubef4", os.path.join("build", "firmware.map"),
+                                      detectors.detect("cubef4"), depfiles=deps)
+            self.assertIs({c.name: c for c in comps}["CMSIS-Core"].linked, True, deps)
+
     def test_same_named_header_resolves_to_the_nearest_one(self):
         self.put("Drivers/BSP/Components/ampire480272/Release_Notes.html", "V1.0.4")
         self.put("Drivers/BSP/Components/ampire480272/ampire480272.h")

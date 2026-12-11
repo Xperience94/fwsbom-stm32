@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Integration test suite: build real ST examples and check fwsbom's SBOM against what is in the binary.
+
+One test class per example of examples.json. Each class builds the example once with arm-none-eabi-gcc
+(tools/ci/build_cubeide.py), then checks:
+
+  * the SBOM against the ELF's DWARF info and the compiler's .d files, with and without .d files
+    (tools/ci/check_sbom.py): nothing forgotten, nothing reported that does not ship;
+  * the linked components and versions against tests/integration/<example>.json (regression);
+  * the CycloneDX file produced by the command line, exactly as a user runs it (relative package path):
+    schema, components, versions, purls, linkage properties, package and toolchain entries;
+  * that a relative and an absolute package path give the same SBOM.
+
+Needs arm-none-eabi-gcc on PATH and STM32CubeF4 v1.29.0 (tools/ci/fetch_cubef4.sh). Skipped otherwise.
+
+    FWSBOM_CUBEF4=cubef4                package root (default: cubef4 in the repository)
+    FWSBOM_EXAMPLES=SSL_Server,...      only these examples (default: all)
+    FWSBOM_BUILD=build-integration      where builds go (default: build-integration in the repository)
+    FWSBOM_UPDATE=1                     write tests/integration/<example>.json from this run
+
+    python -m unittest -v tests/integration/test_stm32_builds.py
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, REPO)
+sys.path.insert(0, os.path.join(REPO, "tools", "ci"))
+import build_cubeide  # noqa: E402
+import check_sbom  # noqa: E402
+
+with open(os.path.join(HERE, "examples.json"), encoding="utf-8") as _fh:
+    CONFIG = json.load(_fh)
+PACKAGE = os.path.abspath(os.environ.get("FWSBOM_CUBEF4", os.path.join(REPO, "cubef4")))
+BUILD = os.path.abspath(os.environ.get("FWSBOM_BUILD", os.path.join(REPO, "build-integration")))
+UPDATE = os.environ.get("FWSBOM_UPDATE") == "1"
+SELECTED = [e for e in os.environ.get("FWSBOM_EXAMPLES", "").split(",") if e] or list(CONFIG["examples"])
+TOOLCHAIN = check_sbom.TOOLCHAIN_VERSIONED
+
+MISSING = ("arm-none-eabi-gcc not on PATH" if not shutil.which("arm-none-eabi-gcc") else
+           "no STM32CubeF4 at {} (run tools/ci/fetch_cubef4.sh)".format(PACKAGE)
+           if not os.path.isdir(os.path.join(PACKAGE, "Drivers")) else None)
+
+
+def flatten(components):
+    for c in components:
+        yield c
+        yield from flatten(c.get("components", []))
+
+
+def props(component):
+    out = {}
+    for p in component.get("properties", []):
+        out.setdefault(p["name"], []).append(p["value"])
+    return out
+
+
+def fwsbom(package, map_path, name, out):
+    subprocess.run([sys.executable, "-m", "fwsbom", package, "--map", map_path, "--linked-only",
+                    "--name", name, "--version", "1.0.0", "-o", out], cwd=REPO, check=True,
+                   env=dict(os.environ, PYTHONPATH=REPO))
+    with open(out, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+@unittest.skipIf(MISSING, MISSING)
+class Example(unittest.TestCase):
+    example = None  # set by the generated subclasses
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = os.path.join(PACKAGE, CONFIG["examples"][cls.example])
+        cls.build = os.path.join(BUILD, cls.example)
+        cls.expected_path = os.path.join(HERE, cls.example + ".json")
+        cls.map = os.path.join(cls.build, "firmware.map")
+        if not os.path.isfile(cls.map):
+            build_cubeide.build(os.path.join(cls.project, "STM32CubeIDE"), cls.build)
+        # A new example has no reference yet: this run records one next to the build for review
+        # (test_expected_file_is_committed fails until it is copied into tests/integration).
+        cls.expected_file = cls.expected_path if os.path.isfile(cls.expected_path) and not UPDATE else (
+            cls.expected_path if UPDATE else os.path.join(cls.build, cls.example + ".json"))
+        if cls.expected_file != cls.expected_path or UPDATE:
+            check_sbom.check(PACKAGE, cls.build, cls.expected_file, update=True)
+        with open(cls.expected_file, encoding="utf-8") as fh:
+            cls.expected = json.load(fh)
+        # The CycloneDX file the way a user produces it: package path relative to the working directory.
+        rel = os.path.relpath(PACKAGE, REPO)
+        cls.bom = fwsbom(rel, os.path.relpath(cls.map, REPO), cls.example, os.path.join(cls.build, "sbom.cdx.json"))
+        cls.components = list(flatten(cls.bom["components"]))
+
+    # -- build -----------------------------------------------------------------------------------------
+    def test_build_outputs(self):
+        for f in ("firmware.elf", "firmware.map"):
+            self.assertTrue(os.path.isfile(os.path.join(self.build, f)), f)
+        deps = [f for _, _, fs in os.walk(self.build) for f in fs if f.endswith(".d")]
+        self.assertTrue(deps, "the compiler wrote no .d files")
+
+    def test_expected_file_is_committed(self):
+        self.assertTrue(os.path.isfile(self.expected_path),
+                        "no {}: this run wrote {} for review".format(
+                            os.path.relpath(self.expected_path, REPO),
+                            os.path.join(self.build, self.example + ".json")))
+
+    # -- SBOM against the binary -------------------------------------------------------------------------
+    def check_binary(self, deps):
+        r = check_sbom.check(PACKAGE, self.build, self.expected_file, deps=deps)
+        print("\n  [{} | {}] {}".format(self.example, deps or "#include", r["summary"]), file=sys.stderr)
+        self.assertEqual(r["errors"], [])
+
+    def test_sbom_matches_binary_with_depfiles(self):
+        self.check_binary("auto")
+
+    def test_sbom_matches_binary_with_include_estimate(self):
+        self.check_binary(None)
+
+    # -- the CycloneDX file ------------------------------------------------------------------------------
+    def test_cyclonedx_schema(self):
+        try:
+            from cyclonedx.schema import SchemaVersion
+            from cyclonedx.validation.json import JsonStrictValidator
+        except ImportError:
+            self.skipTest('pip install "cyclonedx-python-lib[json-validation]"')
+        error = JsonStrictValidator(SchemaVersion.V1_5).validate_str(json.dumps(self.bom))
+        self.assertIsNone(error)
+
+    def test_cyclonedx_components_and_versions(self):
+        got = {c["name"]: c.get("version", "") for c in self.components
+               if props(c).get("fwsbom:kind") in (["source"], ["toolchain"])}
+        want = dict(self.expected)
+        for name in TOOLCHAIN:  # version follows the runner's compiler: present and non-empty is enough
+            if name in want:
+                self.assertTrue(got.get(name), "{} has no version in the CycloneDX file".format(name))
+                want[name] = got[name]
+        self.assertEqual(got, want)
+
+    def test_cyclonedx_package(self):
+        pkg = CONFIG["package"]
+        found = {c["name"]: c.get("version") for c in self.components if props(c).get("fwsbom:kind") == ["package"]}
+        self.assertEqual(found.get(pkg["name"]), pkg["version"])
+
+    def test_cyclonedx_entries_are_consistent(self):
+        refs = [c["bom-ref"] for c in self.components]
+        self.assertEqual(len(refs), len(set(refs)), "duplicate bom-ref")
+        dependency = next(d for d in self.bom["dependencies"] if d["ref"] == "root-firmware")
+        self.assertEqual(set(dependency["dependsOn"]), {c["bom-ref"] for c in self.bom["components"]})
+        meta = self.bom["metadata"]["component"]
+        self.assertEqual((meta["name"], meta["version"]), (self.example, "1.0.0"))
+        for c in self.components:
+            with self.subTest(component=c["name"]):
+                p = props(c)
+                if c.get("version") and c.get("purl"):
+                    # pkg:github purls carry the release tag, which may have a v/V prefix (V10.3.1, v1.8.6)
+                    tag = c["purl"].rpartition("@")[2]
+                    self.assertEqual(tag[1:] if tag[:1] in "vV" and tag[1:] == c["version"] else tag,
+                                     c["version"], c["purl"])
+                if p.get("fwsbom:kind") == ["package"]:
+                    continue
+                self.assertEqual(p.get("fwsbom:linked"), ["true"], "--linked-only kept an unlinked component")
+                self.assertTrue(p.get("fwsbom:evidence"), "no evidence")
+                if c.get("cpe"):  # NVD writes some versions in lower case (FatFs: r0.12c)
+                    self.assertIn(":" + c["version"].lower() + ":", c["cpe"].lower())
+
+    def test_relative_and_absolute_package_path_agree(self):
+        absolute = fwsbom(os.path.abspath(PACKAGE), os.path.abspath(self.map), self.example,
+                          os.path.join(self.build, "sbom-abs.cdx.json"))
+        names = lambda bom: sorted((c["name"], c.get("version", "")) for c in flatten(bom["components"]))
+        self.assertEqual(names(absolute), names(self.bom))
+
+
+for _name in SELECTED:
+    if _name not in CONFIG["examples"]:
+        raise SystemExit("unknown example {!r}; known: {}".format(_name, ", ".join(CONFIG["examples"])))
+    globals()[_name] = type(_name, (Example,), {"example": _name})
+del Example  # the base class has no example of its own
+
+if __name__ == "__main__":
+    unittest.main()

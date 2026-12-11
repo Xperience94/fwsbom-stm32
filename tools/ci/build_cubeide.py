@@ -42,10 +42,11 @@ def flags(ide):
             ["-D" + d.replace("&quot;", '"') for d in defs])
 
 
-def main():
-    ide, out, extra = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3:]
+def build(ide, out, extra=()):
+    """Compile and link the project; returns the number of objects. Raises RuntimeError on a compile error."""
+    ide, out = os.path.abspath(ide), os.path.abspath(out)
     os.makedirs(out, exist_ok=True)
-    common = CPU + ["-Os", "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + extra + flags(ide)
+    common = CPU + ["-Os", "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + list(extra) + flags(ide)
 
     def cc(item):
         name, path = item
@@ -57,10 +58,8 @@ def main():
     with ThreadPoolExecutor(os.cpu_count() or 2) as ex:
         results = list(ex.map(cc, sources(ide)))
     failed = [(o, e) for o, rc, e in results if rc]
-    for o, e in failed:
-        print("FAILED", o, e[:800], file=sys.stderr)
     if failed:
-        sys.exit(1)
+        raise RuntimeError("\n".join("FAILED {} {}".format(o, e[:800]) for o, e in failed))
     with open(os.path.join(out, "objects.list"), "w") as fh:
         fh.write("\n".join('"%s"' % o for o, _, _ in sorted(results)))
     script = next(f for f in os.listdir(ide) if f.endswith("_FLASH.ld"))
@@ -68,8 +67,18 @@ def main():
                     "-Wl,-Map=firmware.map", "--specs=nano.specs", "@objects.list",
                     "-Wl,--start-group", "-lc", "-lm", "-Wl,--end-group", "-o", "firmware.elf"],
                    cwd=out, check=True)
-    print("built", len(results), "objects into", out)
+    return len(results)
+
+
+def main():
+    try:
+        n = build(sys.argv[1], sys.argv[2], sys.argv[3:])
+    except RuntimeError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    print("built", n, "objects into", os.path.abspath(sys.argv[2]))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

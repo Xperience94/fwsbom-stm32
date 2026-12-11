@@ -34,16 +34,27 @@ def under(path, root):
     return path == root or path.startswith(root + os.sep)
 
 
+MODES = (("compiler .d files", "auto"), ("#include estimate", None))
+
+
 def main(argv):
+    if len([a for a in argv if not a.startswith("--")]) != 3:
+        print("usage: check_sbom.py PACKAGE_ROOT BUILD_DIR EXPECTED.json [--update]", file=sys.stderr)
+        return 2
     status = 0
-    for mode, deps in (("compiler .d files", "auto"), ("#include estimate", None)):
+    for mode, deps in MODES:
         print("--", mode)
-        status |= check(argv, deps)
+        r = check(*argv[:3], deps=deps, update="--update" in argv and deps == "auto")
+        print(r["summary"])
+        for e in r["errors"]:
+            print("FAIL:", e)
+        status |= bool(r["errors"])
     return status
 
 
-def check(argv, deps):
-    package, build, expected_path = (os.path.realpath(a) for a in argv[:3])
+def check(package, build, expected_path, deps="auto", update=False):
+    """Returns {"errors": [...], "got": {name: version}, "summary": str}. update: rewrite expected_path first."""
+    package, build, expected_path = (os.path.realpath(a) for a in (package, build, expected_path))
     vendor = [os.path.join(package, v) for v in VENDOR]
     comps, link = cli._apply_map(package, os.path.join(build, "firmware.map"), detectors.detect(package),
                                  depfiles=deps)
@@ -100,7 +111,7 @@ def check(argv, deps):
             errors.append("reported as linked but nothing of it ships: " + name)
 
     got = {c.name: ("" if c.name in TOOLCHAIN_VERSIONED else c.version) for c in comps if c.linked}
-    if "--update" in argv and deps == "auto":
+    if update:
         with open(expected_path, "w") as fh:
             json.dump(got, fh, indent=2, sort_keys=True)
             fh.write("\n")
@@ -111,11 +122,9 @@ def check(argv, deps):
             errors.append("expected {}={!r}, got {!r}".format(name, want.get(name), got.get(name)))
 
     covered = sum(s for p, s in used.items() if owner(p))
-    print("{} vendor files used, {} bytes placed, {} covered by {} linked components".format(
-        len(used), sum(used.values()), covered, len(roots)))
-    for e in errors:
-        print("FAIL:", e)
-    return 1 if errors else 0
+    summary = "{} vendor files used, {} bytes placed, {} covered by {} linked components".format(
+        len(used), sum(used.values()), covered, len(roots))
+    return {"errors": errors, "got": got, "summary": summary}
 
 
 if __name__ == "__main__":

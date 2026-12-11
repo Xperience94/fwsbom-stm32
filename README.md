@@ -1,4 +1,49 @@
-> **Fork STM32 modifié de fwsbom 0.4.0**, non officiel. Voir [CHANGES-STM32.md](CHANGES-STM32.md). Le texte ci-dessous est celui du projet d'origine : `pip install fwsbom` installe la version d'origine, pas ce fork.
+# fwsbom — fork STM32
+
+[![test](https://github.com/Xperience94/fwsbom-stm32/actions/workflows/test.yml/badge.svg)](https://github.com/Xperience94/fwsbom-stm32/actions/workflows/test.yml)
+
+Fork non officiel de [fwsbom](https://github.com/chen-embedded/fwsbom) 0.4.0, spécialisé pour les projets
+**STM32** (STM32CubeIDE, CubeMX). Il produit le SBOM (liste des composants logiciels, format CycloneDX)
+d'un firmware STM32, en ne gardant que ce qui est **réellement dans le binaire**.
+
+**Documentation :** [guide d'utilisation](docs/stm32.md) · [suite de tests](docs/tests.md) ·
+[différences avec la version d'origine](CHANGES-STM32.md)
+
+### En bref
+
+```bash
+pip install "git+https://github.com/Xperience94/fwsbom-stm32@main"
+fwsbom . --map Release/projet.map --linked-only \
+    --name mon-produit --version 1.2.0 --supplier "Ma société" -o sbom.cdx.json --summary
+```
+
+Le SBOM liste la HAL, CMSIS, le BSP de la carte, les middlewares (FreeRTOS, lwIP, Mbed TLS, FatFs,
+LibJPEG, USB de ST…), newlib et libgcc, avec leur version lue dans les sources. Le fichier `.map` et les
+fichiers `.d` du compilateur servent à écarter ce que l'éditeur de liens n'a pas gardé.
+`pip install fwsbom` installe la version d'origine, pas ce fork.
+
+### Comment c'est testé
+
+En plus des tests unitaires, la CI **compile 7 exemples officiels de ST** (STM32CubeF4 v1.29.0 : serveur
+SSL, serveur HTTP lwIP, décodage JPEG, USB Host et Device, FatFs, FreeRTOS) avec arm-none-eabi-gcc. Elle
+vérifie ensuite que le SBOM correspond au binaire :
+
+- tout le code fournisseur placé dans le binaire appartient à un composant du SBOM (rien d'oublié) ;
+- chaque composant du SBOM livre réellement du code (rien en trop) ;
+- composants et versions du fichier CycloneDX identiques aux références ; fichier valide selon le schéma
+  officiel.
+
+Le contrôle s'appuie sur des sources indépendantes de l'outil : les infos de débogage du `.elf` et les
+fichiers `.d` du compilateur. Détails, liste des tests et lancement en local : [docs/tests.md](docs/tests.md).
+
+### Limites
+
+`.map` GNU ld uniquement (pas Keil ni IAR) ; tests d'intégration sur STM32F4 seulement ; HAL, CMSIS,
+LibJPEG et USB de ST n'ont pas de CPE, donc pas de recherche de CVE automatique pour eux.
+
+---
+
+*Le texte ci-dessous est celui du projet d'origine (en anglais).*
 
 # fwsbom
 

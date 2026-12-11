@@ -1,0 +1,12 @@
+{
+  "package": {"name": "STM32Cube FW_F4", "version": "1.29.0"},
+  "examples": {
+    "SSL_Server": "Projects/STM324x9I_EVAL/Applications/mbedTLS/SSL_Server",
+    "FatFs_USBDisk": "Projects/STM324x9I_EVAL/Applications/FatFs/FatFs_USBDisk",
+    "HID_Standalone": "Projects/STM324x9I_EVAL/Applications/USB_Device/HID_Standalone",
+    "LibJPEG_Decoding": "Projects/STM324x9I_EVAL/Applications/LibJPEG/LibJPEG_Decoding",
+    "FatFs_USBDisk_MultipleAccess_RTOS": "Projects/STM324x9I_EVAL/Applications/FatFs/FatFs_USBDisk_MultipleAccess_RTOS",
+    "LwIP_HTTP_Server_Socket_RTOS": "Projects/STM324x9I_EVAL/Applications/LwIP/LwIP_HTTP_Server_Socket_RTOS",
+    "USBH_DynamicSwitch": "Projects/STM324x9I_EVAL/Applications/USB_Host/DynamicSwitch_Standalone"
+  }
+}

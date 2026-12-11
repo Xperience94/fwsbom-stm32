@@ -50,13 +50,17 @@ def _apply_map(root, map_path, comps, compile_commands=None, depfiles="auto"):
         # header-only parts (CMSIS, BSP component headers) never appear in the map at all.
         reached = (mapfile.depfile_inputs(depfiles) if depfiles else
                    mapfile.included_files(root, link.sources, detectors.SKIP_DIRS))
+        # Compilers write absolute paths in .d files while the root given on the command line is often
+        # relative ("fwsbom cubef4 ..."): compare absolute paths on both sides.
+        reached = {os.path.abspath(f): v for f, v in reached.items()}
         for c in src:
             if c.linked:
                 continue
             # A library with compiled code but no byte in the image is not shipped, even if one of its
             # headers is included (declarations, macros). Only an #included .c file of it counts.
             exts = None if c.header_only else mapfile.SOURCE_EXT
-            via = next((reached[f] for f in reached if (f == c.root or f.startswith(c.root + os.sep))
+            croot = os.path.abspath(c.root)
+            via = next((reached[f] for f in reached if (f == croot or f.startswith(croot + os.sep))
                         and (exts is None or f.lower().endswith(exts))), None)
             if via:
                 c.linked = True

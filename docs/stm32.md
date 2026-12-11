@@ -1,0 +1,111 @@
+# Guide d'utilisation : SBOM d'un projet STM32
+
+Ce guide explique comment produire le SBOM d'un firmware STM32 avec ce fork de fwsbom, et comment lire
+le résultat. Pour la façon dont l'outil est testé, voir [tests.md](tests.md).
+
+## 1. Installer
+
+Ce fork n'est pas publié sur PyPI (`pip install fwsbom` installe la version d'origine). Installer
+depuis GitHub :
+
+```bash
+pip install "git+https://github.com/Xperience94/fwsbom-stm32@main"
+fwsbom -V          # doit afficher 0.4.0+stm32.x
+```
+
+Python 3.9 ou plus, aucune dépendance. Sous Windows, si `fwsbom` n'est pas reconnu, utiliser
+`python -m fwsbom ...`.
+
+## 2. Compiler le projet
+
+fwsbom lit le **fichier `.map`** produit par l'éditeur de liens pour savoir ce qui est réellement dans le
+binaire. Il faut donc d'abord compiler le projet.
+
+| Outil | Ce qu'il faut |
+|---|---|
+| STM32CubeIDE | Rien à régler : le `.map` et les fichiers `.d` sont écrits dans `Debug/` ou `Release/` |
+| Makefile CubeMX | Vérifier la présence de `-Wl,-Map=build/projet.map` et de `-MMD` (présents par défaut) |
+| CMake | Ajouter `-Wl,-Map=...` et générer `compile_commands.json` (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`) |
+
+Seul le format `.map` de GNU ld (arm-none-eabi-gcc) est pris en charge, pas Keil ni IAR.
+
+## 3. Générer le SBOM
+
+Depuis le dossier du projet (celui qui contient `Drivers/`, `Middlewares/`, `Core/`…) :
+
+```bash
+fwsbom . --map Release/projet.map --linked-only \
+    --name mon-produit --version 1.2.0 --supplier "Ma société" \
+    -o sbom.cdx.json --summary
+```
+
+| Option | Rôle |
+|---|---|
+| `--map` | Fichier `.map` : indique quels composants sont réellement dans le binaire |
+| `--linked-only` | Ne garde que les composants présents dans le binaire (recommandé) |
+| `--deps DIR` | Dossier des fichiers `.d` du compilateur. Par défaut : le dossier du `.map` |
+| `--no-deps` | Ignorer les `.d` et suivre les `#include` à la place (moins précis) |
+| `--compile-commands` | Pour CMake : départage deux copies d'une même bibliothèque |
+| `--summary` | Affiche un tableau lisible en plus du fichier |
+| `--scan` / `--fail-on` | Recherche des CVE dans le NVD, et échec si une gravité est atteinte |
+
+Le chemin du projet peut être relatif ou absolu : le résultat est le même.
+
+### Pourquoi les fichiers `.d` comptent
+
+Certains composants ne laissent aucune trace dans le `.map` :
+
+- les composants faits uniquement d'en-têtes (CMSIS-Core, CMSIS Device, en-têtes des pilotes BSP) ;
+- le code inclus dans un autre fichier : les pilotes LCD de ST font `#include "font24.c"`.
+
+Les fichiers `.d` listent chaque fichier réellement lu par le compilateur : avec eux, la détection de ces
+composants est exacte. Sans eux, fwsbom suit les `#include` depuis les sources liées, sans évaluer les
+`#if`, et peut lister un composant en trop.
+
+## 4. Lire le résultat
+
+Le fichier est au format **CycloneDX 1.5** (JSON). Chaque composant contient :
+
+| Champ | Exemple | Signification |
+|---|---|---|
+| `name`, `version` | `Mbed TLS`, `2.16.2` | Lus dans les sources du projet (en-têtes, release notes ST) |
+| `supplier` | `STMicroelectronics` | Fournisseur du composant |
+| `purl` | `pkg:github/STMicroelectronics/stm32f4xx-hal-driver@v1.8.6` | Identifiant de paquet (le tag GitHub quand le composant en a un) |
+| `cpe` | `cpe:2.3:a:arm:mbed_tls:2.16.2:...` | Identifiant NVD, quand il existe : permet la recherche de CVE |
+| `fwsbom:kind` | `source`, `toolchain`, `package` | Code du projet, bibliothèque du compilateur, ou package STM32Cube |
+| `fwsbom:linked` | `true` | Le composant est dans le binaire |
+| `fwsbom:linked-bytes` | `1373` | Octets du composant placés dans le binaire |
+| `fwsbom:evidence` | `Drivers/BSP/.../Release_Notes.html`, `included-by:...` | Fichier d'où vient la version, et preuve de présence |
+| `fwsbom:cve-lookup` | `cpe` ou `not-possible:no-cpe` | Une recherche de CVE est-elle possible ? `not-possible` ne veut pas dire « aucune CVE » |
+| `fwsbom:st-modified` | date | Dernière modification du composant par ST (`st_readme.txt`) |
+
+Composants typiques d'un projet STM32F4 : HAL, CMSIS-Core, CMSIS Device, BSP de la carte et de ses
+pilotes (`Drivers/BSP/Components`), `Utilities`, middlewares (FreeRTOS, lwIP, Mbed TLS, FatFs, LibJPEG,
+bibliothèques USB de ST), newlib et libgcc, et le package `STM32Cube FW_F4` lui-même.
+
+## 5. Exploiter le SBOM
+
+- **Recherche de CVE immédiate** : ajouter `--scan`, ou passer le fichier à Grype
+  (`grype sbom:sbom.cdx.json`), OSV-Scanner ou Dependency-Track.
+- **Dans la CI GitHub** : l'action de ce dépôt génère le SBOM à chaque build.
+
+```yaml
+- uses: Xperience94/fwsbom-stm32@main
+  with:
+    root: .
+    map: Release/projet.map
+    name: mon-produit
+    version: ${{ github.ref_name }}
+    supplier: Ma société
+    output: sbom.cdx.json
+    scan: "true"
+    fail-on: critical
+```
+
+## 6. Limites connues
+
+- `.map` GNU ld uniquement (pas Keil, pas IAR).
+- LTO : quand l'éditeur de liens fait de la LTO, la présence des composants est « inconnue » (`?`).
+- HAL, CMSIS, LibJPEG et les bibliothèques USB de ST n'ont pas de CPE : pas de recherche de CVE
+  automatique pour eux.
+- Tests d'intégration sur STM32F4 uniquement (voir [tests.md](tests.md)).

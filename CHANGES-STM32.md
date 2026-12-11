@@ -24,6 +24,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | HAL non détecté sur L4, L5, H7RS, WBA et N6 | Toutes les écritures des macros ST sont lues, dans le `.c` ou le `.h` |
 | Fichiers de même nom confondus entre bibliothèques (`md5.c` de LwIP et de mbedTLS) | Comparaison des chemins, et « ? » si le doute subsiste |
 | CMSIS-Core 5.6 présenté comme la version 5.6 du dépôt CMSIS_5 | purl générique : ce sont deux numérotations différentes |
+| (0.4.0+stm32.2) Avec un chemin de projet relatif (`fwsbom cubef4 ...`), les composants faits d'en-têtes ou inclus par `#include` (CMSIS-Core, CMSIS Device, BSP Common, Fonts…) disparaissaient du SBOM : les `.d` contiennent des chemins absolus | Chemins comparés en absolu. Corrigé dans 0.4.0+stm32.3 |
 
 ## Ajouts
 
@@ -42,21 +43,25 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 
 ## Tests
 
+Voir [docs/tests.md](docs/tests.md).
+
 - `tests/` : tests unitaires, sur des arborescences et des `.map` minimaux.
-- `tools/ci/check_sbom.py` : test d'intégration lancé par la CI. Il compile 3 exemples officiels de
-  STM32CubeF4 v1.29.0 (SSL_Server, FatFs_USBDisk, HID_Standalone) et compare le SBOM à deux sources
-  indépendantes de l'outil : les infos DWARF du `.elf` et les fichiers `.d` du compilateur. Il échoue si
-  du code fournisseur placé dans le binaire n'est couvert par aucun composant, si un composant est
-  déclaré présent sans rien livrer, ou si la liste diffère de `tests/integration/<exemple>.json`.
+- `tests/integration/test_stm32_builds.py` : suite d'intégration lancée par la CI. Elle compile 7 exemples
+  officiels de STM32CubeF4 v1.29.0 (SSL_Server, LwIP_HTTP_Server_Socket_RTOS, USBH_DynamicSwitch,
+  LibJPEG_Decoding, FatFs_USBDisk_MultipleAccess_RTOS, FatFs_USBDisk, HID_Standalone). Elle compare le SBOM
+  et le fichier CycloneDX produit par la ligne de commande à deux sources indépendantes de l'outil : les
+  infos DWARF du `.elf` et les fichiers `.d` du compilateur. Elle échoue si du code fournisseur placé dans
+  le binaire n'est couvert par aucun composant, si un composant est déclaré présent sans rien livrer, si
+  la liste ou les versions diffèrent de `tests/integration/<exemple>.json`, ou si le CycloneDX est invalide
+  ou incohérent.
 - Vérifié par mutation : réintroduire l'oubli de Fonts, l'ancien bug « compilé = présent », l'oubli du
   BSP ou le comptage des simples en-têtes fait échouer ce test.
 
-En local :
+En local (Linux ou WSL, avec arm-none-eabi-gcc) :
 
 ```bash
 tools/ci/fetch_cubef4.sh cubef4
-python3 tools/ci/build_cubeide.py cubef4/Projects/STM324x9I_EVAL/Applications/mbedTLS/SSL_Server/STM32CubeIDE build
-python3 tools/ci/check_sbom.py cubef4 build tests/integration/SSL_Server.json
+python3 -m unittest -v tests/integration/test_stm32_builds.py
 ```
 
 ## Limites
@@ -65,5 +70,5 @@ python3 tools/ci/check_sbom.py cubef4 build tests/integration/SSL_Server.json
 - LTO : testé seulement avec un fichier `.map` simulé.
 - `--scan` n'a pas été testé en ligne.
 - LibJPEG, HAL, CMSIS et USB n'ont pas de CPE : aucune recherche de CVE automatique.
-- Le test d'intégration ne couvre que STM32F4 et des exemples ST, pas encore un projet CubeMX utilisateur.
+- Les tests d'intégration ne couvrent que STM32F4 et des exemples ST, pas encore un projet CubeMX utilisateur.
 - Sans fichiers `.d`, le suivi des `#include` ignore les `#if` : il peut lister un composant en trop.
