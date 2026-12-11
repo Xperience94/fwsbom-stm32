@@ -3,3 +3,6 @@ Copyright 2026 Chen Embedded Software LLC
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 https://github.com/chen-embedded/fwsbom
+
+This is a modified version of fwsbom 0.4.0 (commit c14013d), adapted for STM32 projects.
+It is not published or endorsed by Chen Embedded Software LLC. See CHANGES-STM32.md.

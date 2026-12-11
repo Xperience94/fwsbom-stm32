@@ -1,3 +1,5 @@
+> **Fork STM32 modifié de fwsbom 0.4.0**, non officiel. Voir [CHANGES-STM32.md](CHANGES-STM32.md). Le texte ci-dessous est celui du projet d'origine : `pip install fwsbom` installe la version d'origine, pas ce fork.
+
 # fwsbom
 
 [![test](https://github.com/chen-embedded/fwsbom/actions/workflows/test.yml/badge.svg)](https://github.com/chen-embedded/fwsbom/actions/workflows/test.yml) [![PyPI](https://img.shields.io/pypi/v/fwsbom)](https://pypi.org/project/fwsbom/)

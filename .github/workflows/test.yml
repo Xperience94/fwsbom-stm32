@@ -49,3 +49,50 @@ jobs:
           assert bom["metadata"]["component"]["name"] == "action-test"
           print("action OK:", names)
           PY
+
+  stm32-integration:
+    # Builds real ST examples with arm-none-eabi-gcc and checks the SBOM against the ELF's DWARF info and
+    # the compiler's .d files (tools/ci/check_sbom.py). Unit tests use tiny synthetic trees and cannot
+    # see a component forgotten in a real build; this job can.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - example: SSL_Server
+            project: mbedTLS/SSL_Server
+          - example: FatFs_USBDisk
+            project: FatFs/FatFs_USBDisk
+          - example: HID_Standalone
+            project: USB_Device/HID_Standalone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install arm-none-eabi-gcc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Cache STM32CubeF4
+        id: cube
+        uses: actions/cache@v4
+        with:
+          path: cubef4
+          key: stm32cubef4-v1.29.0-${{ hashFiles('tools/ci/fetch_cubef4.sh') }}
+      - name: Fetch STM32CubeF4 v1.29.0
+        if: steps.cube.outputs.cache-hit != 'true'
+        run: tools/ci/fetch_cubef4.sh cubef4
+      - name: Build ${{ matrix.example }}
+        run: python tools/ci/build_cubeide.py cubef4/Projects/STM324x9I_EVAL/Applications/${{ matrix.project }}/STM32CubeIDE build
+      - name: Check the SBOM against the binary
+        run: python tools/ci/check_sbom.py cubef4 build tests/integration/${{ matrix.example }}.json
+      - name: Generate and validate the CycloneDX file
+        run: |
+          python -m fwsbom cubef4 --map build/firmware.map --linked-only --name ${{ matrix.example }} --version 1.0.0 -o sbom.cdx.json
+          python -m pip install --quiet "cyclonedx-python-lib[json-validation]"
+          python tools/ci/validate_cyclonedx.py sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.example }}
+          path: |
+            sbom.cdx.json
+            build/firmware.map

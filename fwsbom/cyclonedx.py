@@ -1,5 +1,6 @@
 # Copyright 2026 Chen Embedded Software LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified in the STM32 fork: see CHANGES-STM32.md.
 """Render detected components as a CycloneDX 1.5 JSON SBOM."""
 import datetime
 import uuid
@@ -9,27 +10,56 @@ from . import __version__
 from .detectors import Component
 
 
+SPDX_IDS = {"MIT", "Apache-2.0", "BSD-3-Clause", "GPL-2.0-or-later", "Zlib", "IJG"}
+
+
+def _license(text):
+    """SPDX id, SPDX expression, or a free-text name: anything else makes the SBOM invalid."""
+    if text in SPDX_IDS:
+        return [{"license": {"id": text}}]
+    if " OR " in text and all(part in SPDX_IDS for part in text.split(" OR ")):
+        return [{"expression": text}]
+    return [{"license": {"name": text}}]
+
+
+def _refs(components):
+    """bom-ref must be unique even when two copies of the same library are vendored."""
+    seen, refs = {}, []
+    for c in components:
+        ref = c.purl or "{}@{}".format(c.name, c.version or "unknown")
+        seen[ref] = seen.get(ref, 0) + 1
+        refs.append(ref if seen[ref] == 1 else "{}#{}".format(ref, seen[ref]))
+    return refs
+
+
 def render(components: List[Component], product: str, product_version: str, supplier: str) -> dict:
     comps = []
-    for c in components:
-        entry = {
-            "type": "library",
-            "bom-ref": c.purl or "{}@{}".format(c.name, c.version),
-            "name": c.name,
-            "version": c.version,
-            "supplier": {"name": c.supplier},
-            "purl": c.purl,
-            "properties": [{"name": "fwsbom:evidence", "value": e} for e in c.evidence],
-        }
+    for c, ref in zip(components, _refs(components)):
+        entry = {"type": "library", "bom-ref": ref, "name": c.name}
+        if c.version:
+            entry["version"] = c.version
+        entry["supplier"] = {"name": c.supplier}
+        if c.purl:
+            entry["purl"] = c.purl
+        props = [("fwsbom:evidence", e) for e in c.evidence] + [("fwsbom:kind", c.kind)]
         if c.license:
-            entry["licenses"] = [{"expression": c.license}] if " OR " in c.license or "(" in c.license \
-                else [{"license": {"id": c.license}}]
-        if c.cpes:
+            entry["licenses"] = _license(c.license)
+        if c.cpes and c.version:
             # Extra CPEs go in the property Syft/Grype read for alternate identifiers.
             entry["cpe"] = c.cpes[0]
-            entry["properties"] += [{"name": "syft:cpe23", "value": x} for x in c.cpes[1:]]
+            props += [("syft:cpe23", x) for x in c.cpes[1:]]
+        # A component nobody can look up must not be shown as "0 vulnerabilities" downstream.
+        props.append(("fwsbom:cve-lookup", "cpe" if c.cpes and c.version else
+                      "not-possible:" + ("no-cpe" if c.version else "unknown-version")))
         if c.linked is not None:
-            entry["properties"].append({"name": "fwsbom:linked", "value": str(c.linked).lower()})
+            props.append(("fwsbom:linked", str(c.linked).lower()))
+        if c.linked_bytes:
+            props.append(("fwsbom:linked-bytes", str(c.linked_bytes)))
+        if c.st_modified:
+            props.append(("fwsbom:st-modified", c.st_modified))
+            entry["pedigree"] = {"notes": "Modified by STMicroelectronics, latest change listed in st_readme.txt: "
+                                          + c.st_modified}
+        entry["properties"] = [{"name": n, "value": v} for n, v in props]
         comps.append(entry)
 
     vulns = []

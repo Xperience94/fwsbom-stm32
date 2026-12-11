@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: Apache-2.0
+"""STM32 fork: each test reproduces a case seen on real STM32 sources or a real arm-none-eabi map file."""
+import json
+import os
+import tempfile
+import unittest
+
+from fwsbom import cli, cyclonedx, detectors, mapfile
+
+HEAD = "Discarded input sections\n\nMemory Configuration\n\nLinker script and memory map\n\n"
+
+
+class Tree(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = tmp.name
+
+    def put(self, rel, text=""):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write(text)
+        return path
+
+    def run_map(self, body, **kw):
+        comps, link = cli._apply_map(self.root, self.put("fw.map", HEAD + body), detectors.detect(self.root), **kw)
+        return {c.name: c for c in comps}, link
+
+
+class LinkageTest(Tree):
+    def fatfs(self):
+        self.put("Middlewares/Third_Party/FatFs/src/ff.h", "/  FatFs - Generic FAT module  R0.12c  /\n")
+        self.put("Middlewares/Third_Party/FatFs/src/ff.c")
+
+    def test_load_lines_and_empty_sections_do_not_prove_linkage(self):
+        self.fatfs()
+        got, _ = self.run_map("LOAD ./Middlewares/Third_Party/FatFs/src/ff.o\n"
+                              " .text          0x00000000        0x0 ./Middlewares/Third_Party/FatFs/src/ff.o\n"
+                              " .debug_info    0x00000000     0x1234 ./Middlewares/Third_Party/FatFs/src/ff.o\n")
+        self.assertIs(got["FatFs"].linked, False)
+
+    def test_wrapped_section_names_are_counted(self):
+        self.fatfs()
+        got, _ = self.run_map(" .text.f_a_rather_long_function_name\n"
+                              "                0x08001000       0x40 ./Middlewares/Third_Party/FatFs/src/ff.o\n")
+        self.assertEqual(got["FatFs"].linked_bytes, 0x40)
+
+    def test_same_base_name_in_two_libraries(self):
+        # LwIP ships its own md5.c; CubeIDE virtual folders do not mirror the real path.
+        self.put("Middlewares/Third_Party/LwIP/src/include/lwip/init.h",
+                 "#define LWIP_VERSION_MAJOR 2\n#define LWIP_VERSION_MINOR 1\n#define LWIP_VERSION_REVISION 2\n")
+        self.put("Middlewares/Third_Party/LwIP/src/netif/ppp/polarssl/md5.c")
+        self.put("Middlewares/Third_Party/mbedTLS/include/mbedtls/version.h",
+                 '#define MBEDTLS_VERSION_STRING "2.16.2"\n')
+        self.put("Middlewares/Third_Party/mbedTLS/library/md5.c")
+        got, _ = self.run_map(" .text.md5      0x08001000       0x40 ./Middlewares/mbedTLS/md5.o\n")
+        self.assertIs(got["Mbed TLS"].linked, True)
+        self.assertIs(got["lwIP"].linked, False)
+        got, _ = self.run_map(" .text.md5      0x08001000       0x40 build/md5.o\n")  # flat build: cannot tell
+        self.assertIsNone(got["Mbed TLS"].linked)
+        self.assertIsNone(got["lwIP"].linked)
+
+    def test_compile_commands_settles_two_copies(self):
+        for d in ("a", "b"):
+            self.put(d + "/mbedtls/include/mbedtls/version.h", '#define MBEDTLS_VERSION_STRING "3.6.%s"\n' % (d == "a"))
+            self.put(d + "/mbedtls/library/aes.c")
+        cc = self.put("compile_commands.json", json.dumps([
+            {"directory": self.root, "file": "b/mbedtls/library/aes.c", "command": "cc"}]))
+        comps, _ = cli._apply_map(self.root, self.put("fw.map", HEAD + " .text 0x08001000 0x40 build/aes.o\n"),
+                                  detectors.detect(self.root), cc)
+        self.assertEqual({os.path.relpath(c.root, self.root)[0]: c.linked for c in comps}, {"a": False, "b": True})
+
+    def test_c_file_included_by_another_source(self):
+        # ST's LCD drivers #include "../../../Utilities/Fonts/font24.c": the font has no object of its own.
+        self.put("Utilities/Fonts/Release_Notes.html", "V1.0.3 / 07-April-2023")
+        self.put("Utilities/Fonts/font24.c", "const char Font24_Table[] = {0};\n")
+        self.put("Drivers/BSP/EVAL/Release_Notes.html", "V3.0.4 / 02-April-2025")
+        self.put("Drivers/BSP/EVAL/eval_lcd.c", '#include "../../../Utilities/Fonts/font24.c"\n')
+        self.put("Drivers/BSP/Components/unused_lcd/Release_Notes.html", "V1.0.0")
+        self.put("Drivers/BSP/Components/unused_lcd/unused_lcd.h")
+        got, _ = self.run_map(" .rodata.Font24 0x08001000 0x400 ./Drivers/BSP/EVAL/eval_lcd.o\n")
+        self.assertIs(got["BSP EVAL"].linked, True)
+        self.assertIs(got["Utilities Fonts"].linked, True)
+        self.assertIn("included-by:Drivers/BSP/EVAL/eval_lcd.c", got["Utilities Fonts"].evidence)
+        self.assertIs(got["BSP unused_lcd"].linked, False)  # header-only, never included
+
+    def test_header_only_component_reached_transitively(self):
+        self.put("Drivers/CMSIS/Include/cmsis_version.h",
+                 "#define __CM_CMSIS_VERSION_MAIN (5U)\n#define __CM_CMSIS_VERSION_SUB (6U)\n")
+        self.put("Drivers/CMSIS/Include/core_cm4.h", '#include "cmsis_version.h"\n')
+        self.put("Core/Inc/main.h", "#include <core_cm4.h>\n")
+        self.put("Core/Src/main.c", '#include "main.h"\n')
+        got, _ = self.run_map(" .text.main 0x08001000 0x40 ./Core/Src/main.o\n")
+        self.assertIs(got["CMSIS-Core"].linked, True)
+
+    def test_same_named_header_resolves_to_the_nearest_one(self):
+        self.put("Drivers/BSP/Components/ampire480272/Release_Notes.html", "V1.0.4")
+        self.put("Drivers/BSP/Components/ampire480272/ampire480272.h")
+        self.put("Projects/Other/Inc/main.h", '#include "ampire480272.h"\n')
+        self.put("Projects/Hid/Inc/main.h", "/* nothing */\n")
+        self.put("Projects/Hid/Src/main.c", '#include "main.h"\n')
+        got, _ = self.run_map(" .text.main 0x08001000 0x40 ./Projects/Hid/Src/main.o\n")
+        self.assertIs(got["BSP ampire480272"].linked, False)
+
+    def test_lto_is_unknown_not_absent(self):
+        self.fatfs()
+        got, link = self.run_map(" .text          0x08001000     0x9000 /tmp/ccAb12Cd.ltrans0.ltrans.o\n")
+        self.assertTrue(link.lto)
+        self.assertIsNone(got["FatFs"].linked)
+
+    def test_toolchain_and_prebuilt_archives(self):
+        self.put("Middlewares/ST/touchgfx/lib/libtouchgfx.a")
+        got, _ = self.run_map(" .text 0x08001000 0x10 /opt/arm-none-eabi/lib/thumb/libc_nano.a(lib_a-memcpy.o)\n"
+                              " .text 0x08001010 0x20 /opt/lib/gcc/arm-none-eabi/13.3.1/thumb/libgcc.a(_udivdi3.o)\n"
+                              " .text 0x08001030 0x30 ../Middlewares/ST/touchgfx/lib/libtouchgfx.a(HAL.o)\n")
+        self.assertEqual((got["newlib"].version, got["newlib"].linked_bytes), ("", 0x10))
+        self.assertEqual(got["libgcc"].version, "13.3.1")
+        self.assertEqual((got["libtouchgfx.a"].kind, got["libtouchgfx.a"].linked_bytes), ("prebuilt", 0x30))
+
+
+class DetectTest(Tree):
+    def test_bsp_utilities_and_package(self):
+        self.put("Drivers/BSP/STM324x9I_EVAL/stm324x9i_eval.h",
+                 "#define __STM324x9I_EVAL_BSP_VERSION_MAIN (0x03)\n#define __STM324x9I_EVAL_BSP_VERSION_SUB1 (0x00)\n"
+                 "#define __STM324x9I_EVAL_BSP_VERSION_SUB2 (0x04)\n")
+        self.put("Drivers/BSP/Components/stmpe811/Release_Notes.html", "<h2>V2.0.3 / 21-June-2023</h2>")
+        self.put("Utilities/Log/Release_Notes.html", "V1.0.4 / 07-April-2023")
+        self.put("package.xml", '<Package><PackDescription Release="FW.F4.1.29.0"></PackDescription></Package>')
+        self.assertEqual(self.versions(), {"BSP STM324x9I_EVAL": "3.0.4", "BSP stmpe811": "2.0.3",
+                                           "Utilities Log": "1.0.4", "STM32Cube FW_F4": "1.29.0"})
+
+    def versions(self):
+        return {c.name: c.version for c in detectors.detect(self.root)}
+
+    def test_hal_macro_spellings(self):
+        def hal(prefix, a, b, c):
+            return "".join("#define %s_HAL_VERSION_%s   (0x%02XUL)\n" % (prefix, n, v)
+                           for n, v in (("MAIN", a), ("SUB1", b), ("SUB2", c)))
+        self.put("f4/Src/stm32f4xx_hal.c", hal("__STM32F4xx", 1, 8, 6))
+        self.put("l4/Src/stm32l4xx_hal.c", hal("STM32L4XX", 1, 13, 6))
+        self.put("rs/Inc/stm32h7rsxx_hal.h", hal("STM32H7RSXX", 1, 2, 1))
+        self.put("n6/Inc/stm32n6xx_hal.h", hal("__STM32N6xx", 1, 4, 0))
+        self.assertEqual(self.versions(), {"STM32F4xx HAL Driver": "1.8.6", "STM32L4xx HAL Driver": "1.13.6",
+                                           "STM32H7RSxx HAL Driver": "1.2.1", "STM32N6xx HAL Driver": "1.4.0"})
+
+    def test_usb_library_without_release_notes_is_reported(self):
+        self.put("Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c")
+        self.assertEqual(self.versions(), {"STM32 USB Device Library": ""})
+        self.put("Middlewares/ST/STM32_USB_Device_Library/Release_Notes.html", "V2.11.6 / 08-April-2026")
+        self.assertEqual(self.versions(), {"STM32 USB Device Library": "2.11.6"})
+
+    def test_ioc_expansion_packs(self):
+        self.put("p.ioc", "Mcu.ThirdParty0=STMicroelectronics.X-CUBE-TOUCHGFX.4.17.0\nMcu.ThirdPartyNb=1\n"
+                          "ProjectManager.FirmwarePackage=STM32Cube FW_F4 V1.26.2\n")
+        self.assertEqual(self.versions(), {"X-CUBE-TOUCHGFX": "4.17.0", "STM32Cube FW_F4": "1.26.2"})
+
+    def test_st_patch_date(self):
+        self.put("FatFs/src/ff.h", "/  FatFs  R0.12c  /\n")
+        self.put("FatFs/src/st_readme.txt", "### V2.1.8/25-09-2026 ###\n=====\n### V2.1.7/03-04-2026 ###\n")
+        self.assertEqual(detectors.detect(self.root)[0].st_modified, "25-09-2026")
+
+
+class RenderTest(Tree):
+    def test_unknown_version_is_never_silent(self):
+        c = detectors.Component(name="X", version="", supplier="S", root=".", cpes=["cpe:2.3:a:x:x::*:*:*:*:*:*:*"])
+        out = cyclonedx.render([c, c], "p", "1", "s")["components"]
+        self.assertNotIn("version", out[0])
+        self.assertNotIn("cpe", out[0])
+        self.assertIn({"name": "fwsbom:cve-lookup", "value": "not-possible:unknown-version"}, out[0]["properties"])
+        self.assertNotEqual(out[0]["bom-ref"], out[1]["bom-ref"])
+
+
+if __name__ == "__main__":
+    unittest.main()

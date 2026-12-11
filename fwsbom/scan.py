@@ -1,5 +1,6 @@
 # Copyright 2026 Chen Embedded Software LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified in the STM32 fork: see CHANGES-STM32.md.
 """Look up known vulnerabilities for detected components in the NVD (CVE API 2.0).
 
 Uses each component's CPEs with `virtualMatchString`, which also matches CVEs whose affected
@@ -113,7 +114,7 @@ def scan(components, nvd_key=None, get=None, sleep=None, progress=None):
     first = True
     for c in components:
         c.vulns = None
-        if c.linked is False or not c.cpes:
+        if c.linked is False or not c.cpes or not c.version:
             continue
         if not first:
             sleep(_delay(nvd_key))

@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Check fwsbom's result for a real firmware build against two sources that do not depend on fwsbom.
+
+  * The ELF's DWARF line info (arm-none-eabi-nm -l): which source file every placed symbol comes from.
+  * The compiler's own .d dependency files: every header and #included file actually used.
+
+The check fails when
+  1. placed bytes come from vendor code (Drivers/, Middlewares/, Utilities/) that no linked component
+     covers: the SBOM forgot something;
+  2. a vendor file the compiler used is not covered by a linked component. Exception: headers of a
+     library whose own .c files put no byte in the image (declarations only, nothing shipped);
+  3. a component is reported as linked although nothing of it ships: no byte in the ELF, no .c of it
+     #included by another object, and (for header-only components) no header used by the compiler;
+  4. the linked components or their versions differ from tests/integration/<example>.json (regression).
+
+Both ways fwsbom decides on header-only and #included code are checked: with the compiler's .d files
+and without them (following #include from the linked sources). Both must pass.
+
+usage: check_sbom.py PACKAGE_ROOT BUILD_DIR EXPECTED.json [--update]
+"""
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+from fwsbom import cli, detectors  # noqa: E402
+
+VENDOR = ("Drivers", "Middlewares", "Utilities")
+TOOLCHAIN_VERSIONED = {"newlib", "libgcc"}  # version follows the compiler installed on the runner
+
+
+def under(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+def main(argv):
+    status = 0
+    for mode, deps in (("compiler .d files", "auto"), ("#include estimate", None)):
+        print("--", mode)
+        status |= check(argv, deps)
+    return status
+
+
+def check(argv, deps):
+    package, build, expected_path = (os.path.realpath(a) for a in argv[:3])
+    vendor = [os.path.join(package, v) for v in VENDOR]
+    comps, link = cli._apply_map(package, os.path.join(build, "firmware.map"), detectors.detect(package),
+                                 depfiles=deps)
+    linked = [c for c in comps if c.linked and c.kind == "source"]
+    roots = {c.name: os.path.realpath(c.root) for c in linked}
+    # CMSIS ships template .c files meant to be copied into the project: it is still a header library.
+    header_only = {c.name for c in linked if c.header_only or not any(
+        f.endswith((".c", ".s", ".S")) for _, _, fs in os.walk(c.root) for f in fs)}
+
+    def owner(path):
+        hits = [n for n, r in roots.items() if under(path, r)]
+        return max(hits, key=lambda n: len(roots[n])) if hits else None
+
+    used = {}  # vendor file -> bytes (0 for compile-time only)
+    included_code = set()  # .c/.s files pulled into another object by #include
+    nm = subprocess.run(["arm-none-eabi-nm", "-S", "-l", "--defined-only", os.path.join(build, "firmware.elf")],
+                        capture_output=True, text=True, check=True).stdout
+    for line in nm.splitlines():
+        head, _, loc = line.partition("\t")
+        fields = head.split()
+        if len(fields) < 4 or not loc:
+            continue
+        path = os.path.realpath(loc.rsplit(":", 1)[0])
+        if any(under(path, v) for v in vendor):
+            used[path] = used.get(path, 0) + int(fields[1], 16)
+    for d, _, files in os.walk(build):
+        for f in files:
+            if f.endswith(".d"):
+                with open(os.path.join(d, f)) as fh:
+                    tokens = fh.read().replace("\\\n", " ").split()
+                for n, tok in enumerate(tokens[2:]):  # [0] is the target, [1] the object's own source
+                    path = os.path.realpath(os.path.join(build, tok))
+                    if any(under(path, v) for v in vendor):
+                        used.setdefault(path, 0)
+                        if path.endswith((".c", ".s", ".S")):
+                            included_code.add(path)
+
+    errors = []
+    missing = {}
+    shipped = {os.path.dirname(p) for p, s in used.items() if s}
+    for path, size in used.items():
+        if owner(path):
+            continue
+        lib = os.path.dirname(path)
+        if not size and lib not in shipped and any(f.endswith(".c") for f in os.listdir(lib)):
+            continue  # compiled library, nothing of it placed: its headers alone ship no code
+        key = os.path.relpath(lib, package)
+        missing[key] = missing.get(key, 0) + size
+    for d, size in sorted(missing.items()):
+        errors.append("not in the SBOM: {} ({} bytes placed)".format(d, size))
+    for name, root in roots.items():
+        ships = any(under(p, root) and (s or p in included_code or name in header_only) for p, s in used.items())
+        if not ships:
+            errors.append("reported as linked but nothing of it ships: " + name)
+
+    got = {c.name: ("" if c.name in TOOLCHAIN_VERSIONED else c.version) for c in comps if c.linked}
+    if "--update" in argv and deps == "auto":
+        with open(expected_path, "w") as fh:
+            json.dump(got, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+    with open(expected_path) as fh:
+        want = json.load(fh)
+    for name in sorted(set(want) | set(got)):
+        if want.get(name) != got.get(name):
+            errors.append("expected {}={!r}, got {!r}".format(name, want.get(name), got.get(name)))
+
+    covered = sum(s for p, s in used.items() if owner(p))
+    print("{} vendor files used, {} bytes placed, {} covered by {} linked components".format(
+        len(used), sum(used.values()), covered, len(roots)))
+    for e in errors:
+        print("FAIL:", e)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

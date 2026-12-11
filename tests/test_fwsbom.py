@@ -107,16 +107,14 @@ class FwsbomTest(unittest.TestCase):
         self.assertEqual(roots["STM32F4xx HAL Driver"], "Drivers/STM32F4xx_HAL_Driver")
 
     def test_linkage_from_map(self):
-        objs = mapfile.linked_objects(self.map)
-        linked = {c.name: mapfile.is_linked(c.root, objs) for c in detectors.detect(self.root)}
-        self.assertTrue(linked["FreeRTOS-Kernel"])
-        self.assertTrue(linked["lwIP"])
-        self.assertTrue(linked["Mbed TLS"])
-        self.assertTrue(linked["STM32F4xx HAL Driver"])
-        self.assertFalse(linked["littlefs"])
-        self.assertFalse(linked["FatFs"])
-        self.assertIsNone(linked["CMSIS-Core"])  # header-only
-        comps = {c.name: c for c in detectors.detect(self.root)}
+        comps = {c.name: c for c in cli._apply_map(self.root, self.map, detectors.detect(self.root))[0]}
+        for name in ("FreeRTOS-Kernel", "lwIP", "Mbed TLS", "STM32F4xx HAL Driver"):
+            self.assertTrue(comps[name].linked, name)
+        for name in ("littlefs", "FatFs"):
+            self.assertIs(comps[name].linked, False, name)
+        # Header-only: decided by following #include from the linked sources. The fixture's sources are
+        # empty, so nothing pulls CMSIS in (tests/test_stm32.py covers the positive case).
+        self.assertIs(comps["CMSIS-Core"].linked, False)
         self.assertFalse(comps["STM32Cube FW_F4"].linkable)  # SDK package from .ioc: never "linked"
         self.assertEqual(comps["STM32Cube FW_F4"].purl, "pkg:github/STMicroelectronics/STM32CubeF4@v1.28.1")
         self.assertEqual(comps["Eclipse ThreadX"].cpes[0], "cpe:2.3:a:eclipse:threadx:6.5.2:*:*:*:*:*:*:*")
@@ -132,7 +130,7 @@ class FwsbomTest(unittest.TestCase):
         names = {c["name"] for c in bom["components"]}
         self.assertNotIn("littlefs", names)
         self.assertNotIn("FatFs", names)
-        self.assertIn("CMSIS-Core", names)
+        self.assertNotIn("CMSIS-Core", names)  # no linked source includes it in this fixture
         mbed = next(c for c in bom["components"] if c["name"] == "Mbed TLS")
         self.assertEqual(mbed["cpe"], "cpe:2.3:a:arm:mbed_tls:3.6.2:*:*:*:*:*:*:*")
         self.assertEqual(mbed["purl"], "pkg:github/Mbed-TLS/mbedtls@v3.6.2")

@@ -1,0 +1,711 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:0f7cee21-41cf-459d-9143-ea3f32effa48",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-11T18:30:27+00:00",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "fwsbom",
+          "version": "0.4.0+stm32.2",
+          "supplier": {
+            "name": "Chen Embedded Software LLC"
+          }
+        }
+      ]
+    },
+    "component": {
+      "bom-ref": "root-firmware",
+      "type": "firmware",
+      "name": "stm32f4-ssl-server",
+      "version": "1.0.0",
+      "supplier": {
+        "name": "Unknown"
+      }
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/stmicroelectronics/bsp-ampire480272@1.0.4",
+      "name": "BSP ampire480272",
+      "version": "1.0.4",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:generic/stmicroelectronics/bsp-ampire480272@1.0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "See LICENSE.md"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/BSP/Components/ampire480272/Release_Notes.html"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../work/ci_ssl/Middlewares/mbedTLS/xtea.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/stmicroelectronics/bsp-ampire640480@1.0.4",
+      "name": "BSP ampire640480",
+      "version": "1.0.4",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:generic/stmicroelectronics/bsp-ampire640480@1.0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "See LICENSE.md"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/BSP/Components/ampire640480/Release_Notes.html"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../work/ci_ssl/Middlewares/mbedTLS/xtea.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/stmicroelectronics/bsp-common@4.0.1",
+      "name": "BSP Common",
+      "version": "4.0.1",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:generic/stmicroelectronics/bsp-common@4.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "See LICENSE.md"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/BSP/Components/Common/Release_Notes.html"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../work/ci_ssl/Middlewares/mbedTLS/xtea.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/stmicroelectronics/bsp-stm324x9i_eval@3.0.4",
+      "name": "BSP STM324x9I_EVAL",
+      "version": "3.0.4",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:generic/stmicroelectronics/bsp-stm324x9i_eval@3.0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "See LICENSE.md"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/BSP/STM324x9I_EVAL/Release_Notes.html"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "14510"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/stmicroelectronics/bsp-stmpe811@2.0.3",
+      "name": "BSP stmpe811",
+      "version": "2.0.3",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:generic/stmicroelectronics/bsp-stmpe811@2.0.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "See LICENSE.md"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/BSP/Components/stmpe811/Release_Notes.html"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "684"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/cmsis-core@5.6",
+      "name": "CMSIS-Core",
+      "version": "5.6",
+      "supplier": {
+        "name": "Arm"
+      },
+      "purl": "pkg:generic/cmsis-core@5.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "pedigree": {
+        "notes": "Modified by STMicroelectronics, latest change listed in st_readme.txt: 20-May-2025"
+      },
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/CMSIS/Include/cmsis_version.h"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../work/ci_ssl/Middlewares/FreeRTOS/CMSIS_RTOS/cmsis_os.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:st-modified",
+          "value": "20-May-2025"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1",
+      "name": "FreeRTOS-Kernel",
+      "version": "10.3.1",
+      "supplier": {
+        "name": "Amazon / FreeRTOS"
+      },
+      "purl": "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:o:amazon:freertos:10.3.1:*:*:*:*:*:*:*",
+      "pedigree": {
+        "notes": "Modified by STMicroelectronics, latest change listed in st_readme.txt: 16-October-2026"
+      },
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Middlewares/Third_Party/FreeRTOS/Source/include/task.h"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "38174"
+        },
+        {
+          "name": "fwsbom:st-modified",
+          "value": "16-October-2026"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/lwip@2.1.2",
+      "name": "lwIP",
+      "version": "2.1.2",
+      "supplier": {
+        "name": "lwIP project"
+      },
+      "purl": "pkg:generic/lwip@2.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:lwip_project:lwip:2.1.2:*:*:*:*:*:*:*",
+      "pedigree": {
+        "notes": "Modified by STMicroelectronics, latest change listed in st_readme.txt: 21-September-2026"
+      },
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Middlewares/Third_Party/LwIP/src/include/lwip/init.h"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "84081"
+        },
+        {
+          "name": "fwsbom:st-modified",
+          "value": "21-September-2026"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/Mbed-TLS/mbedtls@v2.16.2",
+      "name": "Mbed TLS",
+      "version": "2.16.2",
+      "supplier": {
+        "name": "Arm / TrustedFirmware.org"
+      },
+      "purl": "pkg:github/Mbed-TLS/mbedtls@v2.16.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:arm:mbed_tls:2.16.2:*:*:*:*:*:*:*",
+      "pedigree": {
+        "notes": "Modified by STMicroelectronics, latest change listed in st_readme.txt: 21-October-2026"
+      },
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Middlewares/Third_Party/mbedTLS/include/mbedtls/version.h"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "syft:cpe23",
+          "value": "cpe:2.3:a:trustedfirmware:mbed_tls:2.16.2:*:*:*:*:*:*:*"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "67221"
+        },
+        {
+          "name": "fwsbom:st-modified",
+          "value": "21-October-2026"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/STMicroelectronics/STM32CubeF4@v1.29.0",
+      "name": "STM32Cube FW_F4",
+      "version": "1.29.0",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:github/STMicroelectronics/STM32CubeF4@v1.29.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "See package"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "package.xml"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "package"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/STMicroelectronics/cmsis-device-f4@v2.6.12",
+      "name": "STM32F4xx CMSIS Device",
+      "version": "2.6.12",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:github/STMicroelectronics/cmsis-device-f4@v2.6.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../work/ci_ssl/Middlewares/mbedTLS/xtea.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "104"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/STMicroelectronics/stm32f4xx-hal-driver@v1.8.6",
+      "name": "STM32F4xx HAL Driver",
+      "version": "1.8.6",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:github/STMicroelectronics/stm32f4xx-hal-driver@v1.8.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "10627"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/stmicroelectronics/utilities-fonts@1.0.3",
+      "name": "Utilities Fonts",
+      "version": "1.0.3",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:generic/stmicroelectronics/utilities-fonts@1.0.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "See LICENSE.md"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Utilities/Fonts/Release_Notes.html"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../work/ci_ssl/Drivers/BSP/STM324x9I_EVAL/stm324x9i_eval_lcd.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/stmicroelectronics/utilities-log@1.0.4",
+      "name": "Utilities Log",
+      "version": "1.0.4",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:generic/stmicroelectronics/utilities-log@1.0.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "See LICENSE.md"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Utilities/Log/Release_Notes.html"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "16010"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/newlib@4.4.0",
+      "name": "newlib",
+      "version": "4.4.0",
+      "supplier": {
+        "name": "newlib project"
+      },
+      "purl": "pkg:generic/newlib@4.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "See toolchain"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:newlib_project:newlib:4.4.0:*:*:*:*:*:*:*",
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "libc_nano.a"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "toolchain"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "12176"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/libgcc@13.2.1",
+      "name": "libgcc",
+      "version": "13.2.1",
+      "supplier": {
+        "name": "GNU Project"
+      },
+      "purl": "pkg:generic/libgcc@13.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-3.0-or-later WITH GCC-exception-3.1"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "libgcc.a"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "toolchain"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "752"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "root-firmware",
+      "dependsOn": [
+        "pkg:generic/stmicroelectronics/bsp-ampire480272@1.0.4",
+        "pkg:generic/stmicroelectronics/bsp-ampire640480@1.0.4",
+        "pkg:generic/stmicroelectronics/bsp-common@4.0.1",
+        "pkg:generic/stmicroelectronics/bsp-stm324x9i_eval@3.0.4",
+        "pkg:generic/stmicroelectronics/bsp-stmpe811@2.0.3",
+        "pkg:generic/cmsis-core@5.6",
+        "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1",
+        "pkg:generic/lwip@2.1.2",
+        "pkg:github/Mbed-TLS/mbedtls@v2.16.2",
+        "pkg:github/STMicroelectronics/STM32CubeF4@v1.29.0",
+        "pkg:github/STMicroelectronics/cmsis-device-f4@v2.6.12",
+        "pkg:github/STMicroelectronics/stm32f4xx-hal-driver@v1.8.6",
+        "pkg:generic/stmicroelectronics/utilities-fonts@1.0.3",
+        "pkg:generic/stmicroelectronics/utilities-log@1.0.4",
+        "pkg:generic/newlib@4.4.0",
+        "pkg:generic/libgcc@13.2.1"
+      ]
+    }
+  ]
+}

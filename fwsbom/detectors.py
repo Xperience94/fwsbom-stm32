@@ -1,5 +1,6 @@
 # Copyright 2026 Chen Embedded Software LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified in the STM32 fork: see CHANGES-STM32.md.
 """Detect vendored third-party components in a C/C++ firmware source tree.
 
 Each detector names a "marker" file that identifies the component and a list of
@@ -27,6 +28,10 @@ class Component:
     linked: Optional[bool] = None  # None = unknown (no map file supplied)
     linkable: bool = True  # False for SDK/package-level entries (e.g. STM32Cube package from .ioc)
     evidence: List[str] = field(default_factory=list)
+    linked_bytes: Optional[int] = None
+    st_modified: Optional[str] = None  # date of the latest ST change listed in st_readme.txt
+    header_only: bool = False  # used through #include: the map can never prove or disprove it
+    kind: str = "source"  # source | package | prebuilt | toolchain
 
 
 @dataclass
@@ -40,6 +45,7 @@ class Detector:
     purl: Optional[str] = None  # format string with {v}
     cpe: Tuple[str, ...] = ()  # format strings with {v} (version) / {vl} (lowercase version)
     path_hint: Optional[str] = None  # substring the marker path must contain
+    header_only: bool = False
 
 
 def _define(text, name):
@@ -95,18 +101,42 @@ def _st_release_notes(text):
     return m.group(1) if m else None
 
 
-def _stm32_hal(text):
-    m = re.search(r"#\s*define\s+__(STM32\w+?)_HAL_VERSION_MAIN\s+\(?\s*(0x[0-9A-Fa-f]+|\d+)", text)
+def _family_version(text, pattern):
+    """ST spells its version macros differently per family: capture prefix + MAIN, then read SUB1/SUB2."""
+    m = re.search(r"#\s*define\s+(" + pattern + r")_MAIN\s+\(?\s*(?:0x[0-9A-Fa-f]+|\d+)", text)
     if not m:
         return None
-    family = m.group(1)
-    parts = []
-    for part in ("MAIN", "SUB1", "SUB2"):
-        v = _define(text, "__{}_HAL_VERSION_{}".format(family, part))
-        if v is None:
-            return None
-        parts.append(str(int(v, 0)))
-    return "{}:{}".format(family, ".".join(parts))
+    parts = [_define(text, "{}_{}".format(m.group(1), p)) for p in ("MAIN", "SUB1", "SUB2")]
+    if any(p is None for p in parts):
+        return None
+    return ".".join(str(int(p, 0)) for p in parts)
+
+
+def _family_from_file(fname):
+    """stm32h7rsxx_hal.c / stm32h7rsxx.h -> STM32H7RSxx."""
+    m = re.match(r"stm32(\w+?)xx(?:_hal)?\.[ch]$", fname, re.I)
+    return "STM32{}xx".format(m.group(1).upper()) if m else None
+
+
+def _stm32_hal(text):
+    # __STM32F4xx_HAL_VERSION (most), STM32L4XX_HAL_VERSION (L4, L5, H7RS)
+    return _family_version(text, r"_*STM32\w+?_HAL_VERSION")
+
+
+def _cmsis_device(text):
+    # __STM32F4xx_CMSIS_VERSION, __STM32H7xx_CMSIS_DEVICE_VERSION, __STM32F0_DEVICE_VERSION
+    return _family_version(text, r"_*STM32\w+?_(?:CMSIS_)?(?:DEVICE_)?VERSION")
+
+
+def _libjpeg(text):
+    if "turbo" in text.lower():  # libjpeg-turbo reuses JVERSION with the API level, not its own version
+        return None
+    m = re.search(r"#\s*define\s+JVERSION\s+\"(\w+)", text)
+    return m.group(1) if m else None
+
+
+def _unversioned(_text):
+    return ""
 
 
 # NVD files older Mbed TLS CVEs under arm, newer ones under trustedfirmware.
@@ -158,7 +188,7 @@ DETECTORS = [
     Detector("CMSIS-Core", "Arm", "cmsis_version.h",
              _join_defines("__CM_CMSIS_VERSION_MAIN", "__CM_CMSIS_VERSION_SUB"),
              root_levels=2, license="Apache-2.0",
-             purl="pkg:github/ARM-software/CMSIS_5@{v}"),
+             purl="pkg:generic/cmsis-core@{v}", header_only=True),
     Detector("FreeRTOS-Plus-TCP", "Amazon / FreeRTOS", "FreeRTOS_IP.h",
              _string_define("ipFR_TCP_VERSION_NUMBER", "V"),
              root_levels=3, license="MIT",
@@ -195,6 +225,17 @@ DETECTORS = [
     Detector("STM32 USB Host Library", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
              root_levels=1, license="SLA0044 / Apache-2.0 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usb-host@v{v}", path_hint="usb-host"),
+    # CubeMX copies only Core/ and Class/ into user projects, without Release_Notes.html: report the library
+    # with no version rather than leaving it out.
+    Detector("STM32 USB Device Library", "STMicroelectronics", "usbd_core.c", _unversioned,
+             root_levels=3, license="SLA0044 / Apache-2.0 (see package)",
+             purl="pkg:github/STMicroelectronics/stm32-mw-usb-device"),
+    Detector("STM32 USB Host Library", "STMicroelectronics", "usbh_core.c", _unversioned,
+             root_levels=3, license="SLA0044 / Apache-2.0 (see package)",
+             purl="pkg:github/STMicroelectronics/stm32-mw-usb-host"),
+    # No CPE: not checked against the NVD dictionary, so the component is reported as "not checkable".
+    Detector("LibJPEG", "Independent JPEG Group", "jversion.h", _libjpeg,
+             root_levels=2, license="IJG", purl="pkg:generic/libjpeg@{v}"),
 ]
 
 
@@ -204,10 +245,60 @@ def _cube_package_from_ioc(text):
     return (m.group(1), m.group(2)) if m else None
 
 
-def _stm32_hal_detectors():
-    # HAL version lives in e.g. Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c
-    return Detector("STM32Cube HAL", "STMicroelectronics", "", _stm32_hal,
-                    root_levels=2, license="BSD-3-Clause")
+def _packs_from_ioc(text):
+    """'Mcu.ThirdParty0=STMicroelectronics.X-CUBE-TOUCHGFX.4.17.0' -> [(vendor, pack, version)]."""
+    return re.findall(r"^Mcu\.ThirdParty\d+=([\w-]+)\.([\w-]+)\.(\d+(?:\.\d+)+)\s*$", text, re.M)
+
+
+# HAL version lives in Src/stm32f4xx_hal.c, or in Inc/stm32n6xx_hal.h for recent families.
+_HAL = Detector("HAL Driver", "STMicroelectronics", "", _stm32_hal, root_levels=2, license="BSD-3-Clause",
+                purl="pkg:github/STMicroelectronics/{repo}-hal-driver@v{v}")
+_CMSIS_DEVICE = Detector("CMSIS Device", "STMicroelectronics", "", _cmsis_device, root_levels=2,
+                         license="Apache-2.0", purl="pkg:github/STMicroelectronics/cmsis-device-{fam}@v{v}",
+                         header_only=True)
+_HAL_FILE = re.compile(r"^stm32\w+xx_hal\.[ch]$", re.I)
+_DEVICE_FILE = re.compile(r"^stm32\w+xx\.h$", re.I)
+
+
+_ST_MODULE = re.compile(r"(?:^|/)(drivers/bsp/components|drivers/bsp|utilities)/([^/]+)/([^/]+)$")
+_PACKAGE_XML = re.compile(r'<PackDescription\s+Release="FW\.(\w+)\.(\d+\.\d+\.\d+)"')
+
+
+def _st_module(path, fname):
+    """ST board support (BSP) and Utilities: one component per directory, versioned by its Release_Notes.html.
+
+    CubeMX projects sometimes copy a board BSP without its release notes: the board header still carries
+    __<BOARD>_BSP_VERSION_MAIN/SUB1/SUB2. Returns (kind label, directory name, version) or None."""
+    m = _ST_MODULE.search(path.replace("\\", "/").lower())
+    if not m:
+        return None
+    where, name = m.group(1), os.path.basename(os.path.dirname(path))
+    if where == "drivers/bsp" and name.lower() == "components":
+        return None
+    label = "Utilities" if where == "utilities" else "BSP"
+    if fname == "Release_Notes.html":
+        version = _st_release_notes(_read(path))
+    elif where == "drivers/bsp" and fname.lower().endswith(".h"):
+        version = _family_version(_read(path), r"_*\w+?_BSP_VERSION")
+    else:
+        return None
+    return (label, name, version) if version else None
+
+
+def _has_sources(directory):
+    for _, _, files in os.walk(directory):
+        if any(os.path.splitext(f)[1].lower() in (".c", ".s", ".cpp") for f in files):
+            return True
+    return False
+
+
+def _st_modified(root):
+    """Date of the newest entry of ST's st_readme.txt: ST patches middleware without changing its version."""
+    for rel in ("st_readme.txt", "src/st_readme.txt", "Source/st_readme.txt"):
+        m = re.search(r"^###\s*(?:V[\d.]+\s*/\s*)?(\d{1,2}-\w+-\d{4})\s*#*", _read(os.path.join(root, rel)), re.M)
+        if m:
+            return m.group(1)
+    return None
 
 
 def _iter_files(root):
@@ -217,10 +308,10 @@ def _iter_files(root):
             yield dirpath, f
 
 
-def _read(path):
+def _read(path, limit=200_000):
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as fh:
-            return fh.read(200_000)
+            return fh.read(limit)
     except OSError:
         return ""
 
@@ -235,24 +326,49 @@ def detect(root: str) -> List[Component]:
     by_marker = {}
     for d in DETECTORS:
         by_marker.setdefault(d.marker, []).append(d)
-    hal = _stm32_hal_detectors()
-    hal_re = re.compile(r"^stm32\w+_hal\.c$", re.IGNORECASE)
 
     found = {}
     for dirpath, fname in _iter_files(root):
         path = os.path.join(dirpath, fname)
         candidates = list(by_marker.get(fname, []))
-        if hal_re.match(fname):
-            candidates.append(hal)
+        if _HAL_FILE.match(fname):
+            candidates.append(_HAL)
+        elif _DEVICE_FILE.match(fname):
+            candidates.append(_CMSIS_DEVICE)
+        module = _st_module(path, fname)
+        if module:
+            label, name, version = module
+            comp_root = os.path.normpath(dirpath)
+            found.setdefault(("{} {}".format(label, name), version, comp_root), Component(
+                name="{} {}".format(label, name), version=version, supplier="STMicroelectronics", root=comp_root,
+                license="See LICENSE.md", header_only=not _has_sources(comp_root),
+                purl="pkg:generic/stmicroelectronics/{}-{}@{}".format(label.lower(), name.lower(), version),
+                evidence=[os.path.relpath(path, root).replace("\\", "/")]))
+            continue
+        if fname == "package.xml":
+            m = _PACKAGE_XML.search(_read(path, 20_000))
+            if m:
+                found.setdefault(("STM32Cube FW_" + m.group(1), m.group(2), os.path.normpath(dirpath)), Component(
+                    name="STM32Cube FW_" + m.group(1), version=m.group(2), supplier="STMicroelectronics",
+                    root=os.path.normpath(dirpath), license="See package", linkable=False, kind="package",
+                    purl="pkg:github/STMicroelectronics/STM32Cube{}@v{}".format(m.group(1), m.group(2)),
+                    evidence=[os.path.relpath(path, root).replace("\\", "/")]))
+            continue
         if fname.lower().endswith(".ioc"):
-            pkg = _cube_package_from_ioc(_read(os.path.join(dirpath, fname)))
+            ioc = _read(path, 2_000_000)
+            pkg = _cube_package_from_ioc(ioc)
+            for vendor, pack, ver in _packs_from_ioc(ioc):
+                found.setdefault((pack, ver, os.path.normpath(dirpath)), Component(
+                    name=pack, version=ver, supplier=vendor, root=os.path.normpath(dirpath), license="See package",
+                    purl="pkg:generic/{}/{}@{}".format(vendor.lower(), pack.lower(), ver), linkable=False,
+                    kind="package", evidence=[os.path.relpath(path, root).replace("\\", "/")]))
             if pkg:
                 family = pkg[0].split("_", 1)[1]  # e.g. "L4"
                 key = (pkg[0], pkg[1], os.path.normpath(dirpath))
                 found.setdefault(key, Component(
                     name=pkg[0], version=pkg[1], supplier="STMicroelectronics", root=os.path.normpath(dirpath),
                     license="See package", purl="pkg:github/STMicroelectronics/STM32Cube{}@v{}".format(family, pkg[1]),
-                    linkable=False,
+                    linkable=False, kind="package",
                     evidence=[os.path.relpath(os.path.join(dirpath, fname), root).replace("\\", "/")]))
             continue
         if not candidates:
@@ -264,12 +380,13 @@ def detect(root: str) -> List[Component]:
             if text is None:
                 text = _read(path)
             version = d.parse(text)
-            if not version:
+            if version is None:
                 continue
-            name = d.name
-            if d is hal:
-                family, version = version.split(":", 1)
-                name = "{} HAL Driver".format(family)
+            name, fam = d.name, ""
+            if d in (_HAL, _CMSIS_DEVICE):
+                family = _family_from_file(fname)
+                name = "{} {}".format(family, d.name)
+                fam = family[5:-2].lower()
             comp_root = os.path.normpath(_up(path, d.root_levels))
             key = (name, version, comp_root)
             if key in found:
@@ -277,8 +394,8 @@ def detect(root: str) -> List[Component]:
             found[key] = Component(
                 name=name, version=version, supplier=d.supplier, root=comp_root,
                 license=d.license,
-                purl=d.purl.format(v=version) if d.purl else
-                "pkg:generic/{}@{}".format(name.lower().replace(" ", "-"), version),
+                purl=d.purl.format(v=version, fam=fam, repo="stm32{}xx".format(fam)),
+                st_modified=_st_modified(comp_root), header_only=d.header_only,
                 cpes=[c.format(v=version, vl=version.lower()) for c in d.cpe],
                 evidence=[os.path.relpath(path, root).replace("\\", "/")],
             )
@@ -290,4 +407,7 @@ def detect(root: str) -> List[Component]:
         if not any(k.name == c.name and k.version == c.version
                    and os.path.commonpath([k.root, c.root]) == k.root for k in kept):
             kept.append(c)
+    # A version-less entry is only a fallback: drop it when the same component was also found with its version.
+    kept = [c for c in kept if c.version or not any(
+        k.version and k.name == c.name and k.root == c.root for k in kept)]
     return sorted(kept, key=lambda c: (c.name.lower(), c.version))
