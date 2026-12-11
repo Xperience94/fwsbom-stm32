@@ -11,8 +11,8 @@ jobs:
         os: [ubuntu-24.04, windows-2025]
         python: ["3.10", "3.13"]  # 3.9 is verified locally; runners no longer ship it
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
@@ -26,7 +26,7 @@ jobs:
     # Exercises action.yml the way customers use it in their CI.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Create a small firmware tree
         run: |
           mkdir -p demo/FreeRTOS/include demo/mbedtls/include/mbedtls
@@ -66,15 +66,15 @@ jobs:
           - example: HID_Standalone
             project: USB_Device/HID_Standalone
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install arm-none-eabi-gcc
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Cache STM32CubeF4
         id: cube
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: cubef4
           key: stm32cubef4-v1.29.0-${{ hashFiles('tools/ci/fetch_cubef4.sh') }}
@@ -90,7 +90,7 @@ jobs:
           python -m fwsbom cubef4 --map build/firmware.map --linked-only --name ${{ matrix.example }} --version 1.0.0 -o sbom.cdx.json
           python -m pip install --quiet "cyclonedx-python-lib[json-validation]"
           python tools/ci/validate_cyclonedx.py sbom.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-${{ matrix.example }}
           path: |
