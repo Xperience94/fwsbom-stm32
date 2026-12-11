@@ -1,0 +1,12 @@
+{
+  "CMSIS-Core": "6.1",
+  "Eclipse ThreadX FileX": "6.5.1",
+  "Eclipse ThreadX USBX": "6.5.1",
+  "FreeRTOS-Kernel": "11.3.1",
+  "STM32G5xx CMSIS Device": "2.0.0",
+  "STM32G5xx HAL Driver": "2.0.0",
+  "Utilities advanced_trace": "2.1.2",
+  "Utilities syscalls": "2.0.2",
+  "libgcc": "",
+  "newlib": ""
+}

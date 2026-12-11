@@ -24,6 +24,7 @@ package is missing is skipped.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -62,6 +63,26 @@ def props(component):
     return out
 
 
+# fwsbom name -> the name ST's sbom_cdx.json uses, when the normalised names do not already agree
+_ALIASES = {"stm32g5xxcmsisdevice": "stm32g5xxdfp", "freertoskernel": "freertosrealtimekernel"}
+# CMSIS-Core 6.1 (cmsis_version.h) is a component of the CMSIS_6 6.3.0 release: two numberings
+_NOT_COMPARABLE = {"cmsiscore"}
+
+
+def _key(name):
+    """'Eclipse ThreadX FileX' / 'eclipse-threadx/filex' -> 'filex'; 'w25q128j_Part_Drivers' -> 'w25q128j'."""
+    k = re.sub(r"[^a-z0-9]", "", name.lower())
+    k = re.sub(r"^(eclipsethreadx|partdriver|utilities|stm32(?=[a-z]{3,}$))", "", k)
+    k = re.sub(r"(partdrivers|stm32|drivers?)$", "", k) or k
+    return _ALIASES.get(k, k)
+
+
+def _numeric(version):
+    """'v6.5.1.202602_rel' -> '6.5.1.202602'; 'V11.3.1' -> '11.3.1'."""
+    m = re.search(r"\d+(?:\.\d+)*", version or "")
+    return m.group(0) if m else ""
+
+
 def fwsbom(package, map_path, name, out):
     subprocess.run([sys.executable, "-m", "fwsbom", package, "--map", map_path, "--linked-only",
                     "--name", name, "--version", "1.0.0", "-o", out], cwd=REPO, check=True,
@@ -82,7 +103,7 @@ class Example(unittest.TestCase):
         cls.package = CONFIG["packages"][cls.package_id]
         cls.root = os.path.join(CUBE, cls.package_id)
         cls.project = os.path.join(cls.root, spec["project"])
-        if not os.path.isfile(os.path.join(cls.project, ".cproject")):
+        if not any(os.path.isfile(os.path.join(cls.project, f)) for f in (".cproject", "CMakePresets.json")):
             raise unittest.SkipTest("{} not fetched (tools/ci/fetch_cube.py {} {})".format(
                 spec["project"], os.path.relpath(CUBE, REPO), cls.example))
         cls.build = os.path.join(BUILD, cls.example)
@@ -182,6 +203,40 @@ class Example(unittest.TestCase):
                 self.assertTrue(p.get("fwsbom:evidence"), "no evidence")
                 if c.get("cpe"):  # NVD writes some versions in lower case (FatFs: r0.12c)
                     self.assertIn(":" + c["version"].lower() + ":", c["cpe"].lower())
+
+    def test_versions_match_the_vendor_sbom(self):
+        # Most STM32Cube packages ship ST's own CycloneDX SBOM (sbom_cdx.json): an independent source for the
+        # versions. It is not always right (it lags behind the files it describes in several packages): every
+        # difference must be listed, with what the shipped files say, under "vendor_sbom_differences" of the
+        # package in examples.json. An unlisted difference fails, and so does a listed one that is gone.
+        path = os.path.join(self.root, "sbom_cdx.json")
+        if not os.path.isfile(path):
+            self.skipTest("no vendor SBOM in this package")
+        with open(path, encoding="utf-8") as fh:
+            vendor = {}
+            for c in flatten(json.load(fh).get("components", [])):
+                vendor.setdefault(_key(c.get("name", "")), []).append(_numeric(c.get("version", "")))
+        documented = self.package.get("vendor_sbom_differences", {})
+        checked, differences = [], []
+        for c in self.components:
+            key = _key(c["name"])
+            if props(c).get("fwsbom:kind") != ["source"] or key in _NOT_COMPARABLE or key not in vendor:
+                continue
+            ours = _numeric(c.get("version", ""))
+            same = bool(ours) and any(v == ours or v.startswith(ours + ".") for v in vendor[key])
+            with self.subTest(component=c["name"]):
+                if c["name"] in documented:
+                    self.assertFalse(same, "{}: listed in vendor_sbom_differences but now agrees with the vendor "
+                                           "SBOM ({}): remove the entry".format(c["name"], ours))
+                    differences.append("{} {} (ST: {})".format(c["name"], ours or "-", "/".join(sorted(set(vendor[key])))))
+                else:
+                    self.assertTrue(same, "{} {} vs vendor SBOM {}: check the shipped files, then fix fwsbom or "
+                                          "list the difference".format(c["name"], ours, vendor[key]))
+            checked.append(c["name"])
+        print("\n  [{}] versions checked against the vendor SBOM: {}{}".format(
+            self.example, ", ".join(checked), "; documented differences: " + ", ".join(differences)
+            if differences else ""), file=sys.stderr)
+        self.assertTrue(checked, "no component could be matched with the vendor SBOM")
 
     def test_relative_and_absolute_package_path_agree(self):
         absolute = fwsbom(self.root, os.path.abspath(self.map), self.example,

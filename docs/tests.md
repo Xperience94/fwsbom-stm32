@@ -4,8 +4,8 @@ fwsbom-stm32 est testé à deux niveaux :
 
 | Niveau | Où | Ce qu'il vérifie | Durée |
 |---|---|---|---|
-| Tests unitaires (42) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
-| Tests d'intégration (36 exemples × 9 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
+| Tests unitaires (45) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
+| Tests d'intégration (40 exemples × 10 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
 
 Les tests unitaires ne peuvent pas voir qu'un composant est oublié dans un vrai projet : leurs arborescences
 sont inventées. Les tests d'intégration, si.
@@ -29,22 +29,26 @@ Si fwsbom oublie un composant, en invente un, ou se trompe de version, un test �
 
 ### Familles couvertes
 
-**27 familles STM32 testées sur de vrais builds** : toutes celles qui ont un package STM32Cube public,
-sauf STM32G5. 8 cœurs différents, de Cortex-M0 à Cortex-M55, plus le Cortex-A7 du STM32MP13.
+**28 familles STM32 testées sur de vrais builds** : toutes celles qui ont un package STM32Cube public. 8
+cœurs différents, de Cortex-M0 à Cortex-M55, plus le Cortex-A7 du STM32MP13.
 
 | Catégorie ST | Familles testées | Cœurs |
 |---|---|---|
-| Usage général | C0, F0, F1, F3, G0, G4 | Cortex-M0, M0+, M3, M4F |
+| Usage général | C0, F0, F1, F3, G0, G4, **G5** | Cortex-M0, M0+, M3, M4F, M33 |
 | Ultra-basse consommation | L0, L1, L4, L5, U0, U3, U5 | Cortex-M0+, M3, M4F, M33 |
 | Haute performance | F2, F4, F7, H5, H7, H7RS, N6 | Cortex-M3, M4F, M7, M33, M55 |
 | Sans fil | WB, WB0, WBA, WL | Cortex-M0+, M4, M4F, M33 |
 | Microprocesseurs (firmware hors Linux) | MP1 (coprocesseur M4), MP2 (coprocesseur M33), MP13 (Cortex-A7 bare metal) | Cortex-M4, M33, A7 |
 
+**STM32G5** appartient à la nouvelle génération « STM32Cube 2 » : projets CMake au lieu de STM32CubeIDE,
+arborescence `arch/`, `stm32g5xx_drivers/` (HAL2), `stm32g5xx_dfp/`, `middleware/`, `part_drivers/`,
+`utilities/`, et chaque composant est un pack CMSIS (`STMicroelectronics.<nom>.pdsc`). fwsbom et la suite
+gèrent les deux générations.
+
 Pas testables :
 
 | Famille | Pourquoi |
 |---|---|
-| STM32G5 | Le dépôt STM32CubeG5 (2.0.0) est de la nouvelle génération « STM32Cube 2 » : projets CMake, arborescence `arch/`, `stm32g5xx_drivers/`, `middleware/`. Ni fwsbom ni le constructeur ne gèrent encore cette organisation. |
 | STM32V8 | Aucun package STM32Cube public : pas de pilotes, pas d'en-têtes, pas de script de liens à compiler ou à analyser. On ne peut pas fabriquer un projet sans les fichiers du fabricant. |
 | STM32MP1 / MP2, partie Linux | La partie Cortex-A tourne sous Linux (OpenSTLinux) : son SBOM se fait avec les outils Yocto, pas avec fwsbom. Les firmwares des coprocesseurs Cortex-M, eux, sont testés. |
 
@@ -55,7 +59,7 @@ la suite compile une seule image, celle de l'exemple, comme le ferait l'IDE proj
 
 La liste est dans [`tests/integration/examples.json`](../tests/integration/examples.json), avec le dépôt
 GitHub et la version de chaque package. « Code fournisseur placé » : octets de code ST et tiers présents
-dans le binaire ; dans les 36 exemples (2,55 Mo au total), **100 %** de ces octets sont couverts par le
+dans le binaire ; dans les 40 exemples (2,82 Mo au total), **100 %** de ces octets sont couverts par le
 SBOM.
 
 | Exemple | Package | Cœur | Code fournisseur placé | Composants principaux (hors HAL, CMSIS, newlib) |
@@ -72,14 +76,18 @@ SBOM.
 | `F4_LwIP_HTTP_Server_Socket_RTOS` | STM32CubeF4 1.29.0 | Cortex-M4F | 142,9 ko, 201 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP ampire480272 1.0.4, BSP ampire640480 1.0.4, BSP dp83848 1.0.2, BSP stmpe811 2.0.3, FreeRTOS-Kernel 10.3.1, Utilities Fonts 1.0.3, Utilities Log 1.0.4, lwIP 2.1.2 |
 | `F4_SSL_Server` | STM32CubeF4 1.29.0 | Cortex-M4F | 215,2 ko, 277 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP ampire480272 1.0.4, BSP ampire640480 1.0.4, BSP stmpe811 2.0.3, FreeRTOS-Kernel 10.3.1, Mbed TLS 2.16.2, Utilities Fonts 1.0.3, Utilities Log 1.0.4, lwIP 2.1.2 |
 | `F4_USBH_DynamicSwitch` | STM32CubeF4 1.29.0 | Cortex-M4F | 70,4 ko, 109 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP ampire480272 1.0.4, BSP ampire640480 1.0.4, BSP stmpe1600 1.1.2, BSP stmpe811 2.0.3, FatFs R0.12c, STM32 USB Host Library 3.5.5, Utilities Fonts 1.0.3, Utilities Log 1.0.4 |
-| `F7_LwIP_HTTP_Server_Socket_RTOS` | STM32CubeF7 1.18.0 | Cortex-M7 (FPU double) | 132,7 ko, 205 fichiers | BSP Common 4.0.1, BSP STM32F769I_EVAL 2.1.2, BSP dp83848 1.0.2, BSP otm8009a 1.0.7, FreeRTOS-Kernel 10.2.0, Utilities Fonts 1.0.0, Utilities Log 1.0.1, lwIP 2.1.2 |
+| `F7_LwIP_HTTP_Server_Socket_RTOS` | STM32CubeF7 1.18.0 | Cortex-M7 (FPU double) | 132,7 ko, 205 fichiers | BSP Common 4.0.1, BSP STM32F769I_EVAL 2.1.2, BSP dp83848 1.0.2, BSP otm8009a 1.0.7, FreeRTOS-Kernel 10.2.1, Utilities Fonts 1.0.0, Utilities Log 1.0.1, lwIP 2.1.2 |
 | `G0_FatFs_MultiAccess_RTOS` | STM32CubeG0 1.6.3 | Cortex-M0+ (sans FPU) | 37,2 ko, 73 fichiers | BSP STM32G0C1E-EV 1.0.2, FatFs R0.12c, FreeRTOS-Kernel 10.3.1 |
 | `G4_USBPD_Consumer` | STM32CubeG4 1.6.3 | Cortex-M4F | 25,6 ko, 95 fichiers | FreeRTOS-Kernel 10.3.1, STM32 USB-PD Core Library 4.3.1, STM32 USB-PD Device Library 5.3.1, Utilities TRACER_EMB 1.12.0 |
+| `G5_FileX_NOR_MultiAccess_FreeRTOS` | STM32CubeG5 2.0.0 | Cortex-M33 (STM32Cube 2, projets CMake) | 78,0 ko, 163 fichiers | Eclipse ThreadX FileX 6.5.1, Eclipse ThreadX LevelX 6.5.1, FreeRTOS-Kernel 11.3.1, Part driver w25q128j 2.1.1, Utilities syscalls 2.0.2 |
+| `G5_STCryptoLib_ML_DSA` | STM32CubeG5 2.0.0 | Cortex-M33 (STM32Cube 2, projets CMake) | 4,2 ko, 111 fichiers | STM32 stcryptolib 2.3.0, Utilities syscalls 2.0.2 |
+| `G5_USBPD_DRP_FreeRTOS` | STM32CubeG5 2.0.0 | Cortex-M33 (STM32Cube 2, projets CMake) | 53,1 ko, 113 fichiers | FreeRTOS-Kernel 11.3.1, Part driver tcpp0203 2.0.0, STM32 usbpd 2.0.0, Utilities syscalls 2.0.2 |
+| `G5_USBX_Host_HUB_MSC_HID_FreeRTOS` | STM32CubeG5 2.0.0 | Cortex-M33 (STM32Cube 2, projets CMake) | 131,5 ko, 354 fichiers | Eclipse ThreadX FileX 6.5.1, Eclipse ThreadX USBX 6.5.1, FreeRTOS-Kernel 11.3.1, Utilities advanced_trace 2.1.2, Utilities syscalls 2.0.2 |
 | `H5_Nx_SNTP_Client` | STM32CubeH5 1.7.0 | Cortex-M33 | 68,4 ko, 291 fichiers | BSP lan8742 1.0.4, Eclipse ThreadX 6.4.0, Eclipse ThreadX NetX Duo 6.4.0 |
 | `H7RS_LwIP_HTTP_Server_Netconn_RTOS` | STM32CubeH7RS 1.3.0 | Cortex-M7 | 123,6 ko, 193 fichiers | BSP lan8742 1.0.3, FreeRTOS-Kernel 10.6.2, lwIP 2.2.1 |
 | `H7_LibJPEG_Decoding` | STM32CubeH7 1.13.1 | Cortex-M7 (FPU double) | 71,8 ko, 148 fichiers | BSP Common 7.0.0, BSP STM32H743I-EVAL 3.3.3, BSP ampire640480 1.0.3, BSP exc7200 2.0.1, BSP is42s32800g 1.0.1, BSP mfxstm32l152 3.0.2, BSP ts3510 2.0.0, FatFs R0.12c, LibJPEG 8d, Utilities Fonts 2.0.4, Utilities lcd 2.0.3 |
 | `H7_SSL_Server` | STM32CubeH7 1.13.1 | Cortex-M7 (FPU double) | 305,4 ko, 343 fichiers | BSP Common 7.0.0, BSP STM32H743I-EVAL 3.3.3, BSP ampire640480 1.0.3, BSP is42s32800g 1.0.1, BSP lan8742 1.0.4, BSP mfxstm32l152 3.0.2, FreeRTOS-Kernel 10.6.2, Mbed TLS 2.16.2, Utilities Fonts 2.0.4, Utilities Lcd_Trace 2.0.2, Utilities lcd 2.0.3, lwIP 2.2.1 |
-| `L0_FreeRTOS_Queues` | STM32CubeL0 1.12.4 | Cortex-M0+ | 10,4 ko, 49 fichiers | BSP STM32L0538-Discovery 1.3.0, FreeRTOS-Kernel 10.2.0 |
+| `L0_FreeRTOS_Queues` | STM32CubeL0 1.12.4 | Cortex-M0+ | 10,4 ko, 49 fichiers | BSP STM32L0538-Discovery 1.3.0, FreeRTOS-Kernel 10.2.1 |
 | `L1_USBD_DFU_Standalone` | STM32CubeL1 1.10.6 | Cortex-M3 | 12,1 ko, 49 fichiers | BSP STM32L1xx_Nucleo 1.1.4, STM32 USB Device Library 2.5.2 |
 | `L4_FatFs_uSD_DMA_RTOS` | STM32CubeL4 1.18.2 | Cortex-M4F | 38,2 ko, 82 fichiers | BSP Common 5.1.2, BSP STM32L476G_EVAL 2.1.8, BSP stmpe1600 1.1.1, BSP stmpe811 2.0.3, FatFs R0.12c, FreeRTOS-Kernel 10.3.1 |
 | `L4_USBD_MSC_Standalone` | STM32CubeL4 1.18.2 | Cortex-M4F | 26,4 ko, 76 fichiers | BSP Common 5.1.2, BSP STM32L476G_EVAL 2.1.8, BSP stmpe1600 1.1.1, BSP stmpe811 2.0.3, STM32 USB Device Library 2.11.5 |
@@ -103,6 +111,33 @@ des `#if CFG_BSP_ON_...` écartent à la compilation. L'écart est déclaré dan
 (`estimate_extra`, avec sa raison) et toléré **seulement** dans ce mode ; avec les `.d`, le résultat
 est exact et vérifié. Un composant manquant n'est jamais toléré.
 
+### Les versions, comparées au SBOM de ST
+
+26 des 28 packages contiennent un SBOM CycloneDX publié par ST (`sbom_cdx.json` à la racine). Le test
+`test_versions_match_the_vendor_sbom` compare chaque version trouvée par fwsbom à celle que donne ST : 214
+comparaisons sur les 40 exemples. C'est la vérification indépendante des versions.
+
+Ce SBOM n'est pas toujours juste : dans plusieurs packages, il est en retard (ou en avance) sur les fichiers
+qu'il décrit. Chaque écart a été vérifié dans les fichiers livrés (release notes, macros de version), puis
+déclaré dans `examples.json` (`vendor_sbom_differences` du package). Un écart non déclaré fait échouer le
+test, et un écart déclaré qui disparaît aussi.
+
+| Package | Composant | Constat |
+|---|---|---|
+| F3 | STM32F3xx HAL Driver | SBOM de ST : 1.5.8 ; release notes et macros du pilote : 1.5.9 |
+| F4 | STM32 USB Host Library | SBOM de ST : 3.5.4 ; release notes de la bibliothèque : 3.5.5 |
+| F4 | STM32 USB Device Library | SBOM de ST : 2.11.5 ; release notes de la bibliothèque : 2.11.6 |
+| L4 | BSP stmpe811 | SBOM de ST : 2.0.2 ; release notes du pilote : 2.0.3 |
+| L5 | BSP STM32L5xx_Nucleo | SBOM de ST : 1.0.5 ; release notes du BSP : 1.0.4 |
+| MP2 | BSP stpmic2l | SBOM de ST : 0.0.1 ; release notes du pilote : V1.0.0 |
+| MP2 | Utilities CoproSync | SBOM de ST : 1.0.0 ; aucun numéro de version dans les fichiers de l'utilitaire |
+| MP2 | Utilities ResourcesManager | SBOM de ST : 1.0.0 ; aucun numéro de version dans les fichiers de l'utilitaire |
+| WBA | BSP STM32WBAxx_Nucleo | SBOM de ST : 1.2.2 ; release notes du BSP : 1.2.1 |
+| WBA | Utilities sequencer | SBOM de ST : 1.12.0 ; release notes de l'utilitaire : 1.12.1 |
+
+Un seul écart venait de fwsbom : FreeRTOS 10.2.1 (F7, L0) garde la macro `tskKERNEL_VERSION_NUMBER "V10.2.0"`,
+que fwsbom lisait ; ST avait raison (voir les bugs ci-dessous).
+
 ### Les tests, pour chaque exemple
 
 | Test | Échoue si… |
@@ -115,6 +150,7 @@ est exact et vérifié. Un composant manquant n'est jamais toléré.
 | `test_cyclonedx_components_and_versions` | les composants ou les versions du **fichier CycloneDX** diffèrent de la référence ; newlib ou libgcc n'ont pas de version |
 | `test_cyclonedx_package` | le package STM32Cube de l'exemple (nom et version de `examples.json`) manque |
 | `test_cyclonedx_entries_are_consistent` | `bom-ref` en double, dépendances incomplètes, version différente dans le purl ou le CPE, composant non lié gardé malgré `--linked-only`, composant sans preuve (`fwsbom:evidence`) |
+| `test_versions_match_the_vendor_sbom` | une version diffère du SBOM publié par ST sans que l'écart soit déclaré et justifié (voir plus haut) ; ignoré si le package n'a pas de SBOM |
 | `test_relative_and_absolute_package_path_agree` | `fwsbom cube/F4 ...` et `fwsbom /chemin/absolu/cube/F4 ...` ne donnent pas le même SBOM |
 
 ### Bugs trouvés par cette suite
@@ -138,12 +174,16 @@ Chacun a été corrigé dans fwsbom et a reçu son test unitaire.
 | MP1 | OpenAMP, libmetal et l'intégration OpenAMP de ST non détectés (5,4 ko) | 0.4.0+stm32.6 |
 | MP2 | Utilitaires de ST sans release notes (CoproSync, ResourcesManager) absents | 0.4.0+stm32.6 |
 | H7RS | Estimation par `#include` : `<unistd.h>` résolu vers un fichier de test Windows de lwIP, qui incluait `<io.h>`, résolu vers le BSP : composant en trop | 0.4.0+stm32.6 |
+| F7, L0 (SBOM de ST) | FreeRTOS 10.2.1 garde `tskKERNEL_VERSION_NUMBER "V10.2.0"` dans `task.h` : fwsbom annonçait 10.2.0. L'en-tête « FreeRTOS Kernel V10.2.1 » fait maintenant foi | 0.4.0+stm32.7 |
+| G5 | Packages STM32Cube 2 non reconnus : HAL2 (`HAL_VERSION_MAIN`), packs `.pdsc`, `part_drivers/`, release notes sans « V » (`2.1.1 / 13-March-2026`) où seule la version d'IAR (`V9.60.3`) était lue, version du package dans le `sbom_cdx.json` de ST | 0.4.0+stm32.7 |
 
 ### Le constructeur (`tools/ci/build_cubeide.py`)
 
 Il compile un projet sans l'IDE, comme sa configuration Release :
 
-- formats : **STM32CubeIDE** et **System Workbench / SW4STM32** (F0, F1, F2, F3, F7, L0, L1) ;
+- formats : **STM32CubeIDE**, **System Workbench / SW4STM32** (F0, F1, F2, F3, F7, L0, L1) et **CMake**
+  (STM32Cube 2, G5 : préréglage « release » de l'exemple, générateur « Unix Makefiles » pour garder les
+  fichiers `.d`, que Ninja supprime après lecture) ;
 - cœur, FPU, ABI flottante et jeu d'instructions lus dans le `.cproject` : Cortex-M0, M0+, M3, M4, M7,
   M33, M55 et Cortex-A7 ; option `-mcmse` des projets TrustZone sécurisés ;
 - sources : fichiers liés, **dossiers liés** avec les exclusions du `.cproject`, fichiers du projet ;
@@ -167,6 +207,7 @@ comme la CI : celle d'Ubuntu (`gcc-arm-none-eabi`) échoue sur WB0 et n'est pas 
 ```bash
 # chaîne Arm : https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads, dossier bin/ dans le PATH
 pip install "cyclonedx-python-lib[json-validation]"     # pour le test du schéma (sinon : ignoré)
+pip install "cmake>=3.30"                               # pour les exemples STM32Cube 2 (G5)
 python3 tools/ci/fetch_cube.py cube F4_SSL_Server        # récupère cube/F4 pour cet exemple
 FWSBOM_EXAMPLES=F4_SSL_Server python3 -m unittest -v tests/integration/test_stm32_builds.py
 ```
@@ -203,12 +244,15 @@ composant du SBOM.
 ### Ajouter un exemple
 
 1. Ajouter une entrée dans `tests/integration/examples.json` : nom, package, chemin du dossier qui
-   contient `.project` et `.cproject`. Pour une nouvelle famille, ajouter aussi le package (dépôt GitHub de
+   contient `.project` et `.cproject` (ou `CMakePresets.json` pour un exemple STM32Cube 2 :
+   `examples/.../<carte>/cmake`). Pour une nouvelle famille, ajouter aussi le package (dépôt GitHub de
    ST, tag, nom et version attendus, cœur). Le workflow n'a pas à être modifié.
 2. Pousser. Le test `test_expected_file_is_committed` échoue et la référence générée (`<exemple>.json`)
    est jointe au run.
 3. **Relire** cette référence : chaque version doit correspondre aux release notes ou aux en-têtes du
-   composant. Puis la copier dans `tests/integration/` et pousser à nouveau.
+   composant. Puis la copier dans `tests/integration/` et pousser à nouveau. Si le test de comparaison au
+   SBOM de ST signale un écart, vérifier les fichiers livrés : corriger fwsbom s'il se trompe, sinon
+   déclarer l'écart et son constat dans `vendor_sbom_differences` du package.
 
 Si l'exemple ne passe pas encore, ajouter `"pending": "raison"` à son entrée : il reste documenté sans
 bloquer la CI (aucun exemple n'est dans ce cas aujourd'hui).
@@ -230,17 +274,16 @@ python -m unittest discover -s tests -v
   ou un vrai `.map` (lignes `LOAD`, `md5.c` en double, polices incluses par `#include`, CMSIS en en-têtes,
   LTO, chemin relatif, version corrective du package, release notes en minuscule, macro de version
   périmée, USBX/FileX/LevelX, USB-PD, WPAN/BLE, LoRaWAN, `Utilities` imbriqués ou sans release notes,
-  fichiers UTF-16, familles à un seul `x`, OpenAMP, composant sans code, en-têtes système…).
+  fichiers UTF-16, familles à un seul `x`, OpenAMP, composant sans code, en-têtes système, arborescence
+  STM32Cube 2, version FreeRTOS de l'en-tête…).
 
 Ils tournent dans la CI sur Linux et Windows, avec Python 3.10 et 3.13.
 
 ## Ce que la suite ne couvre pas
 
-- STM32G5 (STM32Cube 2) et STM32V8 (pas de package public), la partie Linux des MPU.
+- STM32V8 (pas de package public) et la partie Linux des MPU.
 - Pour les familles à deux images, une seule des deux est compilée ; les projets double cœur (H745/H747,
   WL55 double cœur, MP1 Cortex-A7) ne sont testés que par leur partie Cortex-M seule.
 - Projets CubeMX d'utilisateur (seulement les exemples de ST).
 - `.map` GNU ld uniquement ; la LTO n'est testée qu'avec un `.map` simulé.
 - `--scan` n'est testé qu'avec des réponses NVD simulées.
-- Les versions sont figées par les fichiers de référence, relus à la main une fois, pas vérifiées par une
-  source indépendante.

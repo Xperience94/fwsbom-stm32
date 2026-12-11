@@ -1,17 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """Build an ST example project without the IDE, the way its Release configuration would.
 
-Works with STM32CubeIDE projects (com.st.stm32cube.ide.*) and with the older System Workbench / SW4STM32
-projects (fr.ac6.*) that some packages (STM32CubeF7) still ship. Reads the sources linked in .project, and
+Works with STM32CubeIDE projects (com.st.stm32cube.ide.*), with the older System Workbench / SW4STM32
+projects (fr.ac6.*) that some packages (STM32CubeF7) still ship, and with the CMake projects of the
+STM32Cube 2 packages (STM32CubeG5: a folder with CMakePresets.json, built with its "release" preset). Reads the sources linked in .project, and
 the MCU, FPU, float ABI, include paths, defines and libraries of .cproject. Compiles with
 -ffunction-sections -fdata-sections -MMD, links with --gc-sections and writes firmware.elf, firmware.map
 and one .d dependency file per object into OUT.
 
 usage: build_cubeide.py PROJECT_DIR OUT [extra gcc flags...]
-       (PROJECT_DIR holds .project and .cproject: .../STM32CubeIDE or .../SW4STM32/<board>)
+       (PROJECT_DIR holds .project and .cproject: .../STM32CubeIDE or .../SW4STM32/<board>,
+        or CMakePresets.json: .../<board>/cmake)
 """
 import fnmatch
+import glob
+import json
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -195,10 +200,34 @@ def libraries(ide):
     return ["-L" + _path(ide, d) for d in dirs] + ["-l" + l.strip('"') for l in libs]
 
 
+def build_cmake(src, out):
+    """STM32Cube 2 example: configure its release preset with the "Unix Makefiles" generator (Ninja, the
+    preset's generator, deletes the compiler's .d files once read), build, and copy <project>.elf/.map to
+    firmware.elf/.map. The project's own flags already ask for -ffunction-sections, --gc-sections and a map."""
+    with open(os.path.join(src, "CMakePresets.json"), encoding="utf-8") as fh:
+        presets = [p for p in json.load(fh)["configurePresets"] if not p.get("hidden")]
+    preset = next((p for p in presets if p["name"].lower().startswith("release")), presets[0])
+    defs = ["-D{}={}".format(k, str(v).replace("${presetName}", preset["name"]))
+            for k, v in preset.get("cacheVariables", {}).items()]
+    for cmd in (["cmake", "-S", src, "-B", out, "-G", "Unix Makefiles", *defs],
+                ["cmake", "--build", out, "--parallel", str(os.cpu_count() or 2)]):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError("{} failed:\n{}".format(" ".join(cmd[:3]), (r.stdout + r.stderr)[-4000:]))
+    for ext in ("elf", "map"):
+        found = [f for f in glob.glob(os.path.join(out, "*." + ext)) if not f.endswith("firmware." + ext)]
+        if len(found) != 1:
+            raise RuntimeError("expected one .{} in {}, found {}".format(ext, out, found))
+        shutil.copyfile(found[0], os.path.join(out, "firmware." + ext))
+    return sum(1 for _, _, fs in os.walk(out) for f in fs if f.endswith(".obj"))
+
+
 def build(ide, out, extra=()):
     """Compile and link the project; returns the number of objects. Raises RuntimeError on a compile error."""
     ide, out = os.path.abspath(ide), os.path.abspath(out)
     os.makedirs(out, exist_ok=True)
+    if os.path.isfile(os.path.join(ide, "CMakePresets.json")) and not os.path.isfile(os.path.join(ide, ".cproject")):
+        return build_cmake(ide, out)
     cpu = cpu_flags(ide)
     base = cpu + ["-Os", "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + list(extra)
     c_flags, asm_flags = base + flags(ide), base + flags(ide, assembler=True)

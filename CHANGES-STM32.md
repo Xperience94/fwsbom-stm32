@@ -35,6 +35,8 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | (0.4.0+stm32.5) HAL et CMSIS Device des familles à un seul `x` (`stm32wb0x_hal.c`, STM32WB0) non détectés | Détectés. Corrigé dans 0.4.0+stm32.6 |
 | (0.4.0+stm32.5) `Utilities` avec du code mais sans release notes (CoproSync, ResourcesManager du STM32MP2) absents | Listés sans version. Corrigé dans 0.4.0+stm32.6 |
 | (0.4.0+stm32.5) Estimation par `#include` : un en-tête système (`<unistd.h>`, `<io.h>`) résolu vers un fichier de même nom de l'arborescence, d'où un composant en trop | En-têtes système ignorés. Corrigé dans 0.4.0+stm32.6 |
+| (0.4.0+stm32.6) FreeRTOS 10.2.1 garde `tskKERNEL_VERSION_NUMBER "V10.2.0"` : la version lue était 10.2.0 (écart trouvé en comparant au SBOM de ST) | L'en-tête « FreeRTOS Kernel V10.2.1 » fait foi. Corrigé dans 0.4.0+stm32.7 |
+| (0.4.0+stm32.6) Release notes sans « V » (`2.1.1 / 13-March-2026`, STM32Cube 2) : la version d'IAR citée (`V9.60.3`) était lue à la place ; versions précédées d'un nom d'outil retenues en dernier recours | Entrées sans « V » reconnues, versions des outils ignorées. Corrigé dans 0.4.0+stm32.7 |
 
 ## Ajouts
 
@@ -47,6 +49,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 - Eclipse ThreadX USBX, FileX et LevelX ; bibliothèque USB-PD de ST (cœur et partie propre au composant).
 - Piles sans fil de ST : `STM32_WPAN` (WB, WBA), `STM32_BLE` (WB0), LoRaWAN et SubGHz_Phy (WL).
 - OpenAMP et libmetal (coprocesseurs des MPU), intégration OpenAMP de ST, Sigfox (WL).
+- Packages STM32Cube 2 (STM32G5) : HAL2, DFP, packs CMSIS de ST (`.pdsc`) pour les composants sans autre source de version, `part_drivers/`, version du package lue dans le `sbom_cdx.json` de ST.
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.
 - `fwsbom:st-modified` : date de la dernière modification de ST, lue dans `st_readme.txt`.
@@ -82,5 +85,5 @@ FWSBOM_EXAMPLES=F4_SSL_Server python3 -m unittest -v tests/integration/test_stm3
 - LTO : testé seulement avec un fichier `.map` simulé.
 - `--scan` n'a pas été testé en ligne.
 - LibJPEG, HAL, CMSIS, LevelX, USB, USB-PD, piles sans fil de ST, OpenAMP et libmetal n'ont pas de CPE utilisable : aucune recherche de CVE automatique (pour OpenAMP, le NVD utilise des noms de version datés, 2021.10.0, que le fichier VERSION ne donne pas).
-- Les tests d'intégration couvrent 27 familles avec des exemples de ST ; pas encore STM32G5 (STM32Cube 2) ni STM32V8 (pas de package public), ni de projet CubeMX utilisateur. Voir docs/tests.md.
+- Les tests d'intégration couvrent 28 familles avec des exemples de ST, et comparent les versions au SBOM publié par ST ; pas STM32V8 (pas de package public), ni de projet CubeMX utilisateur. Voir docs/tests.md.
 - Sans fichiers `.d`, le suivi des `#include` ignore les `#if` : il peut lister un composant en trop.

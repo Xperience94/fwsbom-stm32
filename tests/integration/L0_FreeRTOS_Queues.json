@@ -1,7 +1,7 @@
 {
   "BSP STM32L0538-Discovery": "1.3.0",
   "CMSIS-Core": "5.1",
-  "FreeRTOS-Kernel": "10.2.0",
+  "FreeRTOS-Kernel": "10.2.1",
   "STM32L0xx CMSIS Device": "1.9.4",
   "STM32L0xx HAL Driver": "1.10.7",
   "libgcc": "",

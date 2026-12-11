@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fetch the parts of an STM32Cube package that some integration examples need, pinned to one release.
 
-Clones the package of the given examples (tests/integration/examples.json) sparsely: Drivers, Middlewares,
-Utilities and the example projects only. Then initialises the git submodules those projects use: the ones
-their .project / .cproject reference, plus CMSIS, the HAL driver and the BSP components (BSP drivers
-#include component headers that the project files never name).
+Clones the package of the given examples (tests/integration/examples.json) sparsely: the vendor folders
+(Drivers, Middlewares, Utilities; arch, middleware, part_drivers... in STM32Cube 2 packages) and the example
+projects only, not the hundreds of other examples. Then initialises the git submodules those projects use:
+the ones their .project / .cproject or CMake files reference, plus CMSIS, the HAL driver and the BSP
+components (BSP drivers #include component headers that the project files never name).
 
 usage: fetch_cube.py DEST EXAMPLE [EXAMPLE...]     (all examples must belong to the same package)
        DEST/<package id> receives the package, e.g. cube/H7
@@ -19,6 +20,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HERE, "..", "..", "tests", "integration", "examples.json")
 ALWAYS = ("Drivers/CMSIS", "Drivers/BSP/Components", "_HAL_Driver")
+NOT_VENDOR = {"Projects", "examples", "Documentation", "_htmresc", ".github"}
 
 
 def git(*args, cwd=None):
@@ -26,12 +28,30 @@ def git(*args, cwd=None):
 
 
 def app_dir(project):
-    """The example's own folder: everything above STM32CubeIDE/ or SW4STM32/<board>/."""
+    """The example's own folder: everything above STM32CubeIDE/ or SW4STM32/<board>/, or above <board>/cmake
+    for STM32Cube 2 (the application/ sources sit next to the board folder)."""
     parts = project.split("/")
     for marker in ("STM32CubeIDE", "SW4STM32"):
         if marker in parts:
             return "/".join(parts[:parts.index(marker)])
+    if parts[-1] == "cmake":
+        return "/".join(parts[:-2])
     return project
+
+
+def project_text(dest, project):
+    """What names the files a project uses: .project/.cproject, or every CMake file of a CMake example."""
+    folder = os.path.join(dest, project)
+    names = [os.path.join(folder, f) for f in (".project", ".cproject") if os.path.isfile(os.path.join(folder, f))]
+    if not names:
+        top = os.path.join(dest, app_dir(project))
+        names = [os.path.join(d, f) for d, _, fs in os.walk(top) for f in fs
+                 if f == "CMakeLists.txt" or f.endswith(".cmake")]
+    text = ""
+    for n in names:
+        with open(n, encoding="utf-8", errors="replace") as fh:
+            text += fh.read() + "\n"
+    return text.replace("\\", "/")
 
 
 def submodules(dest):
@@ -58,14 +78,13 @@ def main(argv):
         git("clone", "--quiet", "--depth", "1", "--branch", pkg["tag"], "--filter=blob:none", "--sparse",
             "https://github.com/{}.git".format(pkg["repo"]), dest)
     apps = sorted({app_dir(e["project"]) for e in examples})
-    git("sparse-checkout", "set", "Drivers", "Middlewares", "Utilities", *apps, cwd=dest)
+    # Top-level folders ("tree" entries; submodules at the top, like stm32g5xx_dfp, are initialised below)
+    listing = subprocess.run(["git", "ls-tree", "HEAD"], cwd=dest, check=True, capture_output=True, text=True).stdout
+    top = [line.split("\t", 1)[1] for line in listing.splitlines() if line.split()[1] == "tree"]
+    vendor = [d for d in top if d not in NOT_VENDOR]
+    git("sparse-checkout", "set", *vendor, *apps, cwd=dest)
 
-    text = ""
-    for e in examples:
-        for f in (".project", ".cproject"):
-            with open(os.path.join(dest, e["project"], f), encoding="utf-8", errors="replace") as fh:
-                text += fh.read()
-    text = text.replace("\\", "/")
+    text = "".join(project_text(dest, e["project"]) for e in examples)
     # Shared project folders outside the example (STM32CubeWBA: Projects/Common/WPAN/Interfaces)
     shared = sorted(set(re.findall(r"(?:\.\./|PROJECT_LOC\}?/)(Projects/[\w.-]+/[\w.-]+)", text)) - set(apps))
     if shared:

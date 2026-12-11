@@ -5,7 +5,7 @@
   * The compiler's own .d dependency files: every header and #included file actually used.
 
 The check fails when
-  1. placed bytes come from vendor code (Drivers/, Middlewares/, Utilities/) that no linked component
+  1. placed bytes come from vendor code (any top-level package folder but the examples) that no linked component
      covers: the SBOM forgot something;
   2. a vendor file the compiler used is not covered by a linked component. Exception: headers of a
      library whose own .c files put no byte in the image (declarations only, nothing shipped), whether
@@ -27,7 +27,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from fwsbom import cli, detectors  # noqa: E402
 
-VENDOR = ("Drivers", "Middlewares", "Utilities")
+# Vendor code = every top-level folder of the package except the example projects and documentation:
+# Drivers/, Middlewares/, Utilities/ (STM32Cube), arch/, middleware/, part_drivers/, stm32g5xx_*/ (STM32Cube 2).
+NOT_VENDOR = {"Projects", "examples", "Documentation", "_htmresc", ".git", ".github"}
 TOOLCHAIN_VERSIONED = {"newlib", "libgcc"}  # version follows the compiler installed on the runner
 
 
@@ -56,7 +58,8 @@ def main(argv):
 def check(package, build, expected_path, deps="auto", update=False):
     """Returns {"errors": [...], "got": {name: version}, "summary": str}. update: rewrite expected_path first."""
     package, build, expected_path = (os.path.realpath(a) for a in (package, build, expected_path))
-    vendor = [os.path.join(package, v) for v in VENDOR]
+    vendor = [os.path.join(package, v) for v in os.listdir(package)
+              if v not in NOT_VENDOR and os.path.isdir(os.path.join(package, v))]
     comps, link = cli._apply_map(package, os.path.join(build, "firmware.map"), detectors.detect(package),
                                  depfiles=deps)
     linked = [c for c in comps if c.linked and c.kind == "source"]

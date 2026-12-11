@@ -208,6 +208,49 @@ class DetectTest(Tree):
         self.put("Utilities/Log/Release_Notes.html", "<b>V1.0.4</b>&nbsp;/&nbsp;07-April-2023")
         self.assertEqual(self.versions(), {"BSP tcpp0203": "1.2.2", "Utilities Log": "1.0.4"})
 
+    def test_freertos_banner_wins_over_a_stale_macro(self):
+        # STM32CubeF7 / L0: FreeRTOS 10.2.1 still defines tskKERNEL_VERSION_NUMBER "V10.2.0" (ST's own SBOM
+        # says 10.2.1, and so does the banner of every kernel file).
+        self.put("Middlewares/Third_Party/FreeRTOS/Source/include/task.h",
+                 "/*\n * FreeRTOS Kernel V10.2.1\n */\n#define tskKERNEL_VERSION_NUMBER \"V10.2.0\"\n")
+        self.assertEqual(self.versions(), {"FreeRTOS-Kernel": "10.2.1"})
+
+    def test_stm32cube2_release_notes(self):
+        # STM32CubeG5: entries have no V ("2.1.1 / 13-March-2026"); the only V-versions are tools (IAR V9.60.3).
+        self.put("part_drivers/w25q128j/Release_Notes.html",
+                 "<p>IAR Embedded Workbench for ARM (EWARM) toolchain V9.60.3 + ST-LINK. MDK-ARM Keil uVision "
+                 "V5.42.</p><label>2.1.1 / 13-March-2026</label><label>2.0.0 / 13-March-2026</label>")
+        self.put("part_drivers/w25q128j/w25q128j.c")
+        self.put("utilities/basic_stdio/Release_Notes.html",
+                 "IAR Embedded Workbench for ARM (EWARM) toolchain V9.60.3 STM32CubeMX2 version V1.1.1")
+        self.assertEqual(self.versions(), {"Part driver w25q128j": "2.1.1"})
+
+    def test_stm32cube2_layout(self):
+        # STM32CubeG5 2.0.0: no Drivers/ or Middlewares/, every component is a CMSIS pack (.pdsc), HAL2 macros
+        # have no STM32 prefix, and the package version is in ST's own sbom_cdx.json.
+        def pdsc(folder, name, version):
+            self.put("{}/STMicroelectronics.{}.pdsc".format(folder, name),
+                     '<package><vendor>STMicroelectronics</vendor><name>{}</name><releases>'
+                     '<release version="{}" date="2026-09-21"/><release version="1.0.0"/></releases></package>'
+                     .format(name, version))
+        self.put("sbom_cdx.json", json.dumps({"metadata": {"component": {
+            "name": "STM32Cube SW Package G5", "version": "2.0.0"}}}))
+        pdsc("stm32g5xx_drivers", "stm32g5xx_hal_drivers", "2.0.0")
+        self.put("stm32g5xx_drivers/hal/stm32g5xx_hal.h", "".join(
+            "#define HAL_VERSION_{} ({}UL)\n".format(p, n) for p, n in (("MAIN", 2), ("SUB1", 0), ("SUB2", 0))))
+        pdsc("middleware/freertos", "freertos", "2.2.0")
+        self.put("middleware/freertos/include/task.h", '#define tskKERNEL_VERSION_NUMBER "V11.3.1"\n')
+        pdsc("middleware/usbpd", "usbpd", "2.0.0")
+        self.put("middleware/usbpd/core/src/usbpd_core.c")
+        self.put("middleware/usbpd/core/inc/usbpd_core.h")  # matched the version-less USB-PD core fallback
+        pdsc("part_drivers/w25q128j", "w25q128j_part_drivers", "2.1.1")
+        self.put("part_drivers/w25q128j/w25q128j.c")
+        self.put("part_drivers/led/Release_Notes.html", "v2.2.0 / 21-Sep-2026")
+        self.put("part_drivers/led/led.c")
+        self.assertEqual(self.versions(), {
+            "STM32Cube FW_G5": "2.0.0", "STM32G5xx HAL Driver": "2.0.0", "FreeRTOS-Kernel": "11.3.1",
+            "STM32 usbpd": "2.0.0", "Part driver w25q128j": "2.1.1", "Part driver led": "2.2.0"})
+
     def test_single_x_family_names(self):
         # STM32WB0: stm32wb0x_hal.h / stm32wb0x.h (one x). The HAL (7.6 kB of BLE_Beacon) was not detected.
         self.put("Drivers/STM32WB0x_HAL_Driver/Inc/stm32wb0x_hal.h", "".join(

@@ -8,6 +8,7 @@ regexes that pull the version out of that file. Embedded projects rarely use a
 package manager, so the version string inside the vendored headers is usually
 the only reliable source of truth.
 """
+import json
 import os
 import re
 from dataclasses import dataclass, field
@@ -71,6 +72,14 @@ def _string_define(name, strip_prefix=""):
     return parse
 
 
+def _freertos(text):
+    """FreeRTOS 10.2.1 kept tskKERNEL_VERSION_NUMBER "V10.2.0" in task.h, while every file's banner says
+    "FreeRTOS Kernel V10.2.1": the banner is the release, the macro is the fallback (old kernels have none)."""
+    banner = re.search(r"FreeRTOS Kernel V(\d+\.\d+\.\d+)", text)
+    macro = _string_define("tskKERNEL_VERSION_NUMBER", "V")(text)
+    return banner.group(1) if banner else macro
+
+
 def _regex(pattern):
     def parse(text):
         m = re.search(pattern, text)
@@ -102,7 +111,11 @@ def _cmake_version_file(text):
 
 
 # Not \b: Markdown release notes write "__V1.1.0 / 05-May-2026__" (underscores are word characters).
-_RELEASE_ENTRY = re.compile(r"(?<![A-Za-z0-9.])[vV](\d+\.\d+\.\d+)\s*/\s*\d{1,2}[-\s]+[A-Za-z]+[-\s]+\d{4}")
+# STM32Cube 2 notes drop the V: "2.0.0 / 13-March-2026".
+_RELEASE_ENTRY = re.compile(r"(?<![A-Za-z0-9.])[vV]?(\d+\.\d+\.\d+)\s*/\s*\d{1,2}[-\s]+[A-Za-z]+[-\s]+\d{4}")
+# Versions of the tools a release was tested with, never the component's own version.
+_TOOL_CONTEXT = re.compile(r"(?:toolchain|EWARM|IAR|Keil|uVision|MDK|compiler|GCC\w*|CubeIDE|CubeMX\w*|version)"
+                           r"[\s(),:+-]*$", re.I)
 
 
 def _dated_release(notes_path):
@@ -118,8 +131,13 @@ def _st_release_notes(text):
     # "v1.2.2 / 21-Jan-2022". Toolchain versions follow ("IAR EWARM V8.32.3"): read a release entry first,
     # and only fall back to the first "V1.2.3" when the notes have no dated entry.
     plain = re.sub(r"<[^>]+>|&nbsp;|&#160;", " ", text)
-    m = _RELEASE_ENTRY.search(plain) or re.search(r"\bV(\d+\.\d+\.\d+)\b", text)
-    return m.group(1) if m else None
+    m = _RELEASE_ENTRY.search(plain)
+    if m:
+        return m.group(1)
+    for m in re.finditer(r"\bV(\d+\.\d+\.\d+)\b", plain):
+        if not _TOOL_CONTEXT.search(plain[max(0, m.start() - 60):m.start()]):
+            return m.group(1)
+    return None
 
 
 def _family_version(text, pattern):
@@ -140,8 +158,8 @@ def _family_from_file(fname):
 
 
 def _stm32_hal(text):
-    # __STM32F4xx_HAL_VERSION (most), STM32L4XX_HAL_VERSION (L4, L5, H7RS)
-    return _family_version(text, r"_*STM32\w+?_HAL_VERSION")
+    # __STM32F4xx_HAL_VERSION (most), STM32L4XX_HAL_VERSION (L4, L5, H7RS), HAL_VERSION (STM32Cube 2: G5 HAL2)
+    return _family_version(text, r"_*STM32\w+?_HAL_VERSION") or _family_version(text, r"HAL_VERSION")
 
 
 def _cmsis_device(text):
@@ -165,8 +183,7 @@ _MBEDTLS_CPES = ("cpe:2.3:a:arm:mbed_tls:{v}:*:*:*:*:*:*:*",
                  "cpe:2.3:a:trustedfirmware:mbed_tls:{v}:*:*:*:*:*:*:*")
 
 DETECTORS = [
-    Detector("FreeRTOS-Kernel", "Amazon / FreeRTOS", "task.h",
-             _string_define("tskKERNEL_VERSION_NUMBER", "V"),
+    Detector("FreeRTOS-Kernel", "Amazon / FreeRTOS", "task.h", _freertos,
              root_levels=2, license="MIT",
              purl="pkg:github/FreeRTOS/FreeRTOS-Kernel@V{v}", cpe=("cpe:2.3:o:amazon:freertos:{v}:*:*:*:*:*:*:*",)),
     Detector("Mbed TLS", "Arm / TrustedFirmware.org", "build_info.h",
@@ -346,7 +363,11 @@ _HAL_FILE = re.compile(r"^stm32[a-z][a-z0-9]*x_hal\.[ch]$", re.I)  # stm32f4xx_h
 _DEVICE_FILE = re.compile(r"^stm32[a-z][a-z0-9]*x\.h$", re.I)  # stm32f4xx.h, stm32wb0x.h
 
 
-_ST_MODULE = re.compile(r"(?:^|/)(drivers/bsp/components|drivers/bsp|utilities)/([^/]+)/([^/]+)$")
+# part_drivers/: STM32Cube 2 (G5) name of the BSP component drivers (LEDs, flash memories, USB-PD protection)
+_ST_MODULE = re.compile(r"(?:^|/)(drivers/bsp/components|drivers/bsp|utilities|part_drivers)/([^/]+)/([^/]+)$")
+# STM32Cube 2 packs: every component is a CMSIS pack, STMicroelectronics.<name>.pdsc at its root
+_PDSC_NAME = re.compile(r"<name>\s*([^<\s]+)\s*</name>")
+_PDSC_RELEASE = re.compile(r"<release\b[^>]*\bversion=\"([^\"]+)\"")
 _ST_UTILITY_NESTED = re.compile(r"(?:^|/)utilities/[^/]+/[^/]+/release_notes\.html$")
 _PACKAGE_XML = re.compile(r'<PackDescription\s+Release="FW\.(\w+)\.(\d+\.\d+\.\d+)"')
 # Patch releases keep Release="FW.H7.1.13.0" and add Patch="FW.H7.1.13.1": the patch is the installed version.
@@ -369,12 +390,13 @@ def _st_module(path, fname):
         where, name = m.group(1), os.path.basename(os.path.dirname(path))
     if where == "drivers/bsp" and name.lower() == "components":
         return None
-    label = "Utilities" if where == "utilities" else "BSP"
+    label = {"utilities": "Utilities", "part_drivers": "Part driver"}.get(where, "BSP")
     if fname == "Release_Notes.html":
         version = _st_release_notes(_read(path))
     elif where == "drivers/bsp" and fname.lower().endswith(".h"):
         version = _family_version(_read(path), r"_*\w+?_BSP_VERSION")
-    elif where == "utilities" and m and fname.lower().endswith(".c"):
+    elif where == "utilities" and m and fname.lower().endswith(".c") and "/generated/" not in low:
+        # (generated/: STM32CubeMX2 writes the project's own glue for a utility there, not the utility)
         # A utility with code but no release notes (STM32CubeMP2 Utilities/CoproSync, ResourcesManager):
         # listed without a version rather than left out; dropped when its release notes give one.
         version = ""
@@ -433,8 +455,19 @@ def detect(root: str) -> List[Component]:
         by_marker.setdefault(d.marker, []).append(d)
 
     found = {}
+    packs = []  # STM32Cube 2 pack descriptions: used only where no more specific detector found the component
     for dirpath, fname in _iter_files(root):
         path = os.path.join(dirpath, fname)
+        if fname.startswith("STMicroelectronics.") and fname.endswith(".pdsc"):
+            pack = _st_pack(root, dirpath, path)
+            if pack:
+                packs.append(pack)
+            continue
+        if fname == "sbom_cdx.json":
+            pkg = _cube2_package(root, dirpath, path)
+            if pkg:
+                found.setdefault((pkg.name, pkg.version, pkg.root), pkg)
+            continue
         candidates = list(by_marker.get(fname, []))
         if _HAL_FILE.match(fname):
             candidates.append(_HAL)
@@ -528,4 +561,59 @@ def detect(root: str) -> List[Component]:
     # A version-less entry is only a fallback: drop it when the same component was also found with its version.
     kept = [c for c in kept if c.version or not any(
         k.version and k.name == c.name and k.root == c.root for k in kept)]
+    # A pack description is the fallback for ST components no other detector knows (part drivers, USB-PD,
+    # crypto libraries). Where a detector found the component itself (FreeRTOS 11.3.1 in the freertos pack
+    # 2.2.0, the HAL in stm32g5xx_drivers), the upstream version is the one that matters.
+    for p in packs:
+        same = [c for c in kept if c.kind != "package" and c.root == p.root]
+        if same:
+            if not any(c.version for c in same):
+                for c in same:  # found without a version (STM32Cube 2 utilities/syscalls): the pack has it
+                    c.version = p.version
+                    c.purl = (c.purl or "").split("@")[0] + "@" + p.version
+                    c.evidence += p.evidence
+            continue
+        inside = [c for c in kept if c.kind != "package" and c.root.startswith(p.root + os.sep)]
+        if any(c.version for c in inside):
+            continue
+        # Only version-less fallbacks inside (STM32Cube 2 middleware/usbpd/core matched the USB-PD core marker):
+        # the pack covers the whole folder, interfaces included, and knows the version.
+        kept = [c for c in kept if c not in inside]
+        kept.append(p)
     return sorted(kept, key=lambda c: (c.name.lower(), c.version))
+
+
+def _st_pack(root, dirpath, path):
+    """Component from an STM32Cube 2 pack description (STMicroelectronics.<name>.pdsc)."""
+    text = _read(path, 200_000)
+    name, release = _PDSC_NAME.search(text), _PDSC_RELEASE.search(text)
+    if not (name and release):
+        return None
+    pack, version = name.group(1), release.group(1)
+    parent = os.path.basename(os.path.dirname(os.path.normpath(dirpath))).lower()
+    label = {"part_drivers": "Part driver", "utilities": "Utilities"}.get(parent, "STM32")
+    shown = re.sub(r"_part_drivers$", "", pack) if parent == "part_drivers" else pack
+    comp_root = os.path.normpath(dirpath)
+    return Component(
+        name="{} {}".format(label, shown), version=version, supplier="STMicroelectronics", root=comp_root,
+        license="See LICENSE.md", header_only=not _has_sources(comp_root),
+        purl="pkg:generic/stmicroelectronics/{}@{}".format(pack.lower(), version),
+        evidence=[os.path.relpath(path, root).replace("\\", "/")])
+
+
+def _cube2_package(root, dirpath, path):
+    """STM32Cube 2 packages (G5) have no package.xml: their own sbom_cdx.json names the package."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            meta = json.load(fh).get("metadata", {}).get("component", {})
+    except (OSError, ValueError):
+        return None
+    m = re.match(r"STM32Cube SW Package (\w+)$", meta.get("name", ""))
+    if not (m and meta.get("version")):
+        return None
+    family, version = m.group(1), meta["version"]
+    return Component(
+        name="STM32Cube FW_" + family, version=version, supplier="STMicroelectronics",
+        root=os.path.normpath(dirpath), license="See package", linkable=False, kind="package",
+        purl="pkg:github/STMicroelectronics/STM32Cube{}@v{}".format(family, version),
+        evidence=[os.path.relpath(path, root).replace("\\", "/")])

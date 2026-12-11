@@ -61,7 +61,7 @@ disent d'où vient la version et combien d'octets il occupe dans le binaire.
 
 | Catégorie | Composants |
 |---|---|
-| ST | HAL et CMSIS Device (toutes familles), CMSIS-Core, BSP de la carte et de ses composants, `Utilities`, version du package STM32Cube (`package.xml`, `.ioc`) |
+| ST | HAL et CMSIS Device (toutes familles, HAL2 du STM32Cube 2 compris), CMSIS-Core, BSP de la carte et de ses composants (`part_drivers` en STM32Cube 2), `Utilities`, packs CMSIS de ST (`.pdsc`), version du package STM32Cube (`package.xml`, `.ioc`, `sbom_cdx.json`) |
 | RTOS | FreeRTOS, Eclipse ThreadX (Azure RTOS) |
 | Réseau / sécurité | lwIP, FreeRTOS-Plus-TCP, NetX Duo, coreMQTT, Mbed TLS 2/3/4, wolfSSL |
 | USB | Bibliothèques USB Device, USB Host et USB-PD de ST, Eclipse ThreadX USBX, TinyUSB |
@@ -91,12 +91,12 @@ pas de CPE utilisable : pas de recherche automatique pour eux.
 
 ## Fiabilité : comment c'est testé
 
-En plus de 42 tests unitaires, la CI **compile 36 exemples officiels de ST couvrant 27 familles STM32**,
+En plus de 45 tests unitaires, la CI **compile 40 exemples officiels de ST couvrant 28 familles STM32**,
 avec la chaîne officielle Arm GNU Toolchain, puis compare le SBOM au binaire obtenu :
 
 | Catégorie ST | Familles testées sur de vrais builds | Cœurs |
 |---|---|---|
-| Usage général | C0, F0, F1, F3, G0, G4 | Cortex-M0, M0+, M3, M4F |
+| Usage général | C0, F0, F1, F3, G0, G4, G5 | Cortex-M0, M0+, M3, M4F, M33 |
 | Ultra-basse consommation | L0, L1, L4, L5, U0, U3, U5 | Cortex-M0+, M3, M4F, M33 |
 | Haute performance | F2, F4, F7, H5, H7, H7RS, N6 | Cortex-M3, M4F, M7, M33, M55 |
 | Sans fil | WB, WB0, WBA, WL | Cortex-M0+, M4, M4F, M33 |
@@ -107,21 +107,23 @@ Host / PD, USBX, les piles BLE et LoRaWAN de ST et OpenAMP. Pour chacun, la suit
 sources indépendantes de l'outil (infos de débogage DWARF du `.elf`, fichiers `.d` du compilateur) que :
 
 - **rien n'est oublié** : chaque octet de code fournisseur du binaire appartient à un composant du SBOM
-  (100 % dans les 36 exemples, 2,55 Mo au total) ;
+  (100 % dans les 40 exemples, 2,82 Mo au total) ;
 - **rien n'est en trop** : chaque composant du SBOM livre réellement du code ;
 - **les versions sont stables** : composants et versions identiques aux références relues à la main ;
+- **les versions sont confirmées par ST** : 214 versions comparées au SBOM que ST publie dans 26 des
+  packages ; chaque écart est vérifié dans les fichiers livrés et justifié (le SBOM de ST est parfois en
+  retard sur ses propres fichiers) ;
 - **le fichier CycloneDX est correct** : schéma officiel, purl et CPE cohérents, même résultat avec un
   chemin relatif ou absolu.
 
-Ces tests ont trouvé et fait corriger **15 bugs de détection**, par exemple : composants perdus avec un
+Ces tests ont trouvé et fait corriger **17 bugs de détection**, par exemple : composants perdus avec un
 chemin relatif, version du compilateur IAR lue à la place de celle du composant, macros de version que ST
-a oublié de mettre à jour (U0), release notes en UTF-16 illisibles (WL), et des composants absents (USBX,
-USB-PD, STM32_WPAN, LoRaWAN, OpenAMP, HAL du WB0…). La liste complète est dans
+a oublié de mettre à jour (U0, et FreeRTOS 10.2.1), release notes en UTF-16 illisibles (WL), et des
+composants absents (USBX, USB-PD, STM32_WPAN, LoRaWAN, OpenAMP, HAL du WB0…). La liste complète est dans
 [docs/tests.md](docs/tests.md).
 
-**Pas testables :** **STM32G5**, dont le package de nouvelle génération (STM32Cube 2, projets CMake) a une
-organisation que fwsbom ne connaît pas encore ; **STM32V8**, sans package public ; la partie Linux des
-**MP1 / MP2**, qui relève des outils Yocto.
+**Pas testables :** **STM32V8**, sans package public ; la partie Linux des **MP1 / MP2**, qui relève des
+outils Yocto.
 
 ## Documentation
 
@@ -148,8 +150,10 @@ organisation que fwsbom ne connaît pas encore ; **STM32V8**, sans package publi
 - Sans fichiers `.d`, les composants faits d'en-têtes sont estimés en suivant les `#include`, sans
   évaluer les `#if` : un composant peut apparaître en trop (cas connu : `BSP Common` sur l'exemple BLE
   du WBA). STM32CubeIDE écrit les `.d` par défaut, et le résultat est alors exact.
-- Testé sur les exemples de ST de 27 familles, pas encore sur un projet CubeMX d'utilisateur. Pour les
+- Testé sur les exemples de ST de 28 familles, pas encore sur un projet CubeMX d'utilisateur. Pour les
   projets à deux images (TrustZone, boot + application), chaque image a son propre SBOM.
+- Projets CMake (STM32Cube 2) : avec le générateur Ninja, les fichiers `.d` sont supprimés après la
+  compilation ; préférer « Unix Makefiles » ou passer `--compile-commands` (voir le guide).
 
 ## Pourquoi maintenant : le Cyber Resilience Act
 

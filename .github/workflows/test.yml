@@ -96,10 +96,10 @@ jobs:
           curl -sSfL -o /tmp/armgcc.tar.xz https://developer.arm.com/-/media/Files/downloads/gnu/13.3.rel1/binrel/arm-gnu-toolchain-13.3.rel1-x86_64-arm-none-eabi.tar.xz
           echo "95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83af4  /tmp/armgcc.tar.xz" | sha256sum -c
           mkdir -p ~/arm-gnu-toolchain && tar -xf /tmp/armgcc.tar.xz -C ~/arm-gnu-toolchain --strip-components=1
-      - name: Put the toolchain on PATH and install the CycloneDX validator
+      - name: Put the toolchain on PATH, install the CycloneDX validator and CMake (STM32Cube 2 examples)
         run: |
           echo "$HOME/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
-          python -m pip install --quiet "cyclonedx-python-lib[json-validation]"
+          python -m pip install --quiet "cyclonedx-python-lib[json-validation]" "cmake>=3.30"
       - name: Cache the STM32Cube package
         id: cube
         uses: actions/cache@v6

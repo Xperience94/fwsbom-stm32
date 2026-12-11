@@ -24,6 +24,7 @@ binaire. Il faut donc d'abord compiler le projet.
 | Outil | Ce qu'il faut |
 |---|---|
 | STM32CubeIDE | Rien à régler : le `.map` et les fichiers `.d` sont écrits dans `Debug/` ou `Release/` |
+| STM32Cube 2 (G5, projets CMake générés par STM32CubeMX2) | Le `.map` est déjà demandé par le projet. Compiler avec `cmake -G "Unix Makefiles"` pour garder les `.d` (Ninja, le générateur par défaut des préréglages, les supprime) |
 | Makefile CubeMX | Vérifier la présence de `-Wl,-Map=build/projet.map` et de `-MMD` (présents par défaut) |
 | CMake | Ajouter `-Wl,-Map=...` et générer `compile_commands.json` (`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`) |
 
@@ -96,6 +97,28 @@ Middlewares reconnus dans les packages STM32Cube :
 
 Sur les MPU (MP1, MP2), le firmware du coprocesseur Cortex-M ajoute OpenAMP, libmetal et l'intégration OpenAMP de ST.
 
+**Packages STM32Cube 2 (STM32G5).** L'arborescence change (`stm32g5xx_drivers/` pour la HAL2,
+`stm32g5xx_dfp/`, `middleware/`, `part_drivers/`, `utilities/`, `arch/cmsis`) et chaque composant est un
+pack CMSIS décrit par `STMicroelectronics.<nom>.pdsc`. fwsbom lit :
+
+- la HAL2 et le DFP par leurs macros de version, comme pour les autres familles ;
+- les middlewares tiers (FreeRTOS, FileX, LevelX, USBX, Mbed TLS) par leur propre version d'origine, et
+  non par celle du pack ST qui les emballe (le pack `freertos` 2.2.0 contient FreeRTOS 11.3.1) ;
+- les composants propres à ST sans autre source (USB-PD, STCryptoLib, STFCF, Open Bootloader, pilotes de
+  composants) par leur `.pdsc` ;
+- la version du package dans le `sbom_cdx.json` que ST livre à la racine.
+
+Exemple, depuis le dossier `cmake/` d'un projet :
+
+```bash
+cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=release_GCC_NUCLEO-G564RE -DTOOLCHAIN_FILE=GCC.14.3.1.cmake
+cmake --build build
+fwsbom ../../../../../.. --map build/<projet>.map --linked-only -o sbom.cdx.json --summary
+```
+
+(`../../../../../..` : la racine du package vue depuis `examples/<catégorie>/<exemple>/<carte>/cmake`, comme
+dans les chemins d'include du projet ; les `.d` sont trouvés à côté du `.map`.)
+
 Une bibliothèque précompilée (`.a`) rangée dans le dossier d'un composant connu est comptée avec ce
 composant : par exemple l'archive `USBPDCORE_*.a` avec la bibliothèque USB-PD. Une archive hors de tout
 composant connu apparaît sous son nom de fichier, avec `fwsbom:kind` = `prebuilt`. Un composant dont aucune
@@ -130,9 +153,8 @@ OpenAMP de ST) : ils figurent dans le SBOM sans version plutôt que d'en être a
 - LTO : quand l'éditeur de liens fait de la LTO, la présence des composants est « inconnue » (`?`).
 - HAL, CMSIS, LibJPEG, LevelX, les bibliothèques USB, USB-PD et sans fil de ST, OpenAMP et libmetal
   n'ont pas de CPE utilisable : pas de recherche de CVE automatique pour eux.
-- Testé sur de vrais builds de 27 familles : toutes les familles STM32 qui ont un package STM32Cube
-  public, sauf STM32G5 (nouvelle organisation « STM32Cube 2 », pas encore prise en charge). STM32V8 n'a pas
-  de package public. Voir [tests.md](tests.md).
+- Testé sur de vrais builds de 28 familles : toutes les familles STM32 qui ont un package STM32Cube
+  public, STM32G5 (STM32Cube 2) compris. STM32V8 n'a pas de package public. Voir [tests.md](tests.md).
 - Sans fichiers `.d`, l'estimation par `#include` peut lister un composant en trop quand un `#if` l'écarte
   à la compilation (cas connu : `BSP Common` sur l'exemple BLE du STM32WBA). Avec les `.d` de
   STM32CubeIDE, le résultat est exact.
