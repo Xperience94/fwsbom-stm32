@@ -79,9 +79,19 @@ Le fichier est au format **CycloneDX 1.5** (JSON). Chaque composant contient :
 | `fwsbom:cve-lookup` | `cpe` ou `not-possible:no-cpe` | Une recherche de CVE est-elle possible ? `not-possible` ne veut pas dire « aucune CVE » |
 | `fwsbom:st-modified` | date | Dernière modification du composant par ST (`st_readme.txt`) |
 
-Composants typiques d'un projet STM32F4 : HAL, CMSIS-Core, CMSIS Device, BSP de la carte et de ses
-pilotes (`Drivers/BSP/Components`), `Utilities`, middlewares (FreeRTOS, lwIP, Mbed TLS, FatFs, LibJPEG,
-bibliothèques USB de ST), newlib et libgcc, et le package `STM32Cube FW_F4` lui-même.
+Composants typiques d'un projet STM32 : HAL, CMSIS-Core, CMSIS Device, BSP de la carte et de ses
+pilotes (`Drivers/BSP/Components`), `Utilities`, middlewares, newlib et libgcc, et le package
+`STM32Cube FW_xx` lui-même (avec son numéro de version corrective, par exemple `FW_H7 1.13.1`).
+
+Middlewares reconnus dans les packages STM32Cube :
+
+| Packages « classiques » (F4, F7, G0, H7, L4…) | Packages Azure RTOS / Eclipse ThreadX (U5, H5, WBA…) |
+|---|---|
+| FreeRTOS, lwIP, Mbed TLS, FatFs, LibJPEG, bibliothèques USB Device et USB Host de ST | ThreadX, NetX Duo (et NX Secure), USBX, FileX, LevelX, bibliothèque USB-PD de ST (cœur et partie propre au composant) |
+
+Une bibliothèque précompilée (`.a`) rangée dans le dossier d'un composant connu est comptée avec ce
+composant : par exemple l'archive `USBPDCORE_*.a` avec la bibliothèque USB-PD. Une archive hors de tout
+composant connu apparaît sous son nom de fichier, avec `fwsbom:kind` = `prebuilt`.
 
 ## 5. Exploiter le SBOM
 
@@ -106,6 +116,7 @@ bibliothèques USB de ST), newlib et libgcc, et le package `STM32Cube FW_F4` lui
 
 - `.map` GNU ld uniquement (pas Keil, pas IAR).
 - LTO : quand l'éditeur de liens fait de la LTO, la présence des composants est « inconnue » (`?`).
-- HAL, CMSIS, LibJPEG et les bibliothèques USB de ST n'ont pas de CPE : pas de recherche de CVE
-  automatique pour eux.
-- Tests d'intégration sur STM32F4 uniquement (voir [tests.md](tests.md)).
+- HAL, CMSIS, LibJPEG, LevelX et les bibliothèques USB et USB-PD de ST n'ont pas de CPE : pas de
+  recherche de CVE automatique pour eux.
+- Testé sur de vrais builds de 6 familles (F4, F7, G0, H7, L4, U5) ; les autres familles, les projets
+  TrustZone et double cœur ne sont pas couverts par les tests (voir [tests.md](tests.md)).

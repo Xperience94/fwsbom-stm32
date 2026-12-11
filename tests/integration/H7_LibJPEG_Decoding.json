@@ -1,0 +1,17 @@
+{
+  "BSP Common": "7.0.0",
+  "BSP STM32H743I-EVAL": "3.3.3",
+  "BSP ampire640480": "1.0.3",
+  "BSP exc7200": "2.0.1",
+  "BSP is42s32800g": "1.0.1",
+  "BSP mfxstm32l152": "3.0.2",
+  "BSP ts3510": "2.0.0",
+  "CMSIS-Core": "5.6",
+  "FatFs": "R0.12c",
+  "LibJPEG": "8d",
+  "STM32H7xx CMSIS Device": "1.10.8",
+  "STM32H7xx HAL Driver": "1.11.7",
+  "Utilities Fonts": "2.0.4",
+  "Utilities lcd": "2.0.3",
+  "newlib": ""
+}

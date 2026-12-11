@@ -136,6 +136,23 @@ class LinkageTest(Tree):
         self.assertEqual(got["libgcc"].version, "13.3.1")
         self.assertEqual((got["libtouchgfx.a"].kind, got["libtouchgfx.a"].linked_bytes), ("prebuilt", 0x30))
 
+    def test_usbpd_core_prebuilt_archive_belongs_to_the_library(self):
+        # STM32CubeU5 USBX examples link USBPDCORE_NOPD_CM33_wc32.a: it was reported as an anonymous
+        # prebuilt file and the USB-PD library itself was missing from the SBOM.
+        lib = "Middlewares/ST/STM32_USBPD_Library/"
+        self.put(lib + "Core/Release_Notes.html", "<h2>V5.2.0 / 21-February-2025</h2>")
+        self.put(lib + "Core/inc/usbpd_core.h")
+        self.put(lib + "Core/lib/USBPDCORE_NOPD_CM33_wc32.a")
+        self.put(lib + "Devices/STM32U5XX/Release_Notes.html", "<h2>V3.3.0 / 07-March-2025</h2>")
+        self.put(lib + "Devices/STM32U5XX/src/usbpd_hw.c")
+        got, _ = self.run_map(" .text 0x08001000 0x2e2c ./{}Core/lib/USBPDCORE_NOPD_CM33_wc32.a(usbpd_core.o)\n"
+                              .format(lib))
+        self.assertEqual((got["STM32 USB-PD Core Library"].version, got["STM32 USB-PD Core Library"].linked),
+                         ("5.2.0", True))
+        self.assertEqual(got["STM32 USB-PD Core Library"].linked_bytes, 0x2e2c)
+        self.assertEqual(got["STM32 USB-PD Device Library"].version, "3.3.0")
+        self.assertNotIn("USBPDCORE_NOPD_CM33_wc32.a", got)
+
 
 class DetectTest(Tree):
     def test_bsp_utilities_and_package(self):
@@ -147,6 +164,37 @@ class DetectTest(Tree):
         self.put("package.xml", '<Package><PackDescription Release="FW.F4.1.29.0"></PackDescription></Package>')
         self.assertEqual(self.versions(), {"BSP STM324x9I_EVAL": "3.0.4", "BSP stmpe811": "2.0.3",
                                            "Utilities Log": "1.0.4", "STM32Cube FW_F4": "1.29.0"})
+
+    def test_package_patch_release(self):
+        # STM32CubeH7 v1.13.1, CubeL4 v1.18.2, CubeG0 v1.6.3: the patch number is only in Patch="...".
+        self.put("package.xml", '<Package><PackDescription Release="FW.H7.1.13.0"  Patch="FW.H7.1.13.1">'
+                                '</PackDescription></Package>')
+        comp = {c.name: c for c in detectors.detect(self.root)}["STM32Cube FW_H7"]
+        self.assertEqual(comp.version, "1.13.1")
+        self.assertEqual(comp.purl, "pkg:github/STMicroelectronics/STM32CubeH7@v1.13.1")
+
+    def test_release_notes_lowercase_entries_and_toolchain_versions(self):
+        # Newer ST notes (tcpp0203, USB-PD device): "v1.2.2 / 21-Jan-2022", then "IAR EWARM toolchain V8.32.3".
+        # The first upper-case V used to win and the SBOM said tcpp0203 8.32.3.
+        self.put("Drivers/BSP/Components/tcpp0203/Release_Notes.html",
+                 "<h2>Update History</h2><label>v1.2.2 / 21-Jan-2022</label><div>Development Toolchains: "
+                 "IAR Embedded Workbench for ARM (EWARM) toolchain V8.32.3, MDK-ARM V5.27.1</div>"
+                 "<label>v1.2.1 / 18-June-2021</label>")
+        self.put("Utilities/Log/Release_Notes.html", "<b>V1.0.4</b>&nbsp;/&nbsp;07-April-2023")
+        self.assertEqual(self.versions(), {"BSP tcpp0203": "1.2.2", "Utilities Log": "1.0.4"})
+
+    def test_threadx_usbx_filex_levelx(self):
+        # STM32CubeU5 Middlewares/ST: USBX was missing from the SBOM of the Ux_Device_* examples.
+        for mod, path in (("USBX", "usbx/common/core/inc/ux_api.h"), ("FILEX", "filex/common/inc/fx_api.h"),
+                          ("LEVELX", "levelx/common/inc/lx_api.h")):
+            self.put("Middlewares/ST/" + path, "".join("#define {}_{}_VERSION {}\n".format(mod, p, n)
+                                                       for p, n in (("MAJOR", 6), ("MINOR", 4), ("PATCH", 0))))
+        comps = {c.name: c for c in detectors.detect(self.root)}
+        self.assertEqual({n: c.version for n, c in comps.items()},
+                         {"Eclipse ThreadX USBX": "6.4.0", "Eclipse ThreadX FileX": "6.4.0",
+                          "Eclipse ThreadX LevelX": "6.4.0"})
+        self.assertEqual(comps["Eclipse ThreadX USBX"].root, os.path.join(self.root, "Middlewares", "ST", "usbx"))
+        self.assertIn("cpe:2.3:a:eclipse:threadx_usbx:6.4.0:*:*:*:*:*:*:*", comps["Eclipse ThreadX USBX"].cpes)
 
     def versions(self):
         return {c.name: c.version for c in detectors.detect(self.root)}

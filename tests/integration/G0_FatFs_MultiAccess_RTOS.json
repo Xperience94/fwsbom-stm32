@@ -1,0 +1,10 @@
+{
+  "BSP STM32G0C1E-EV": "1.0.2",
+  "CMSIS-Core": "5.3",
+  "FatFs": "R0.12c",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32G0xx CMSIS Device": "1.4.5",
+  "STM32G0xx HAL Driver": "1.4.7",
+  "libgcc": "",
+  "newlib": ""
+}

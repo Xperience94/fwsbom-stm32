@@ -25,6 +25,9 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | Fichiers de même nom confondus entre bibliothèques (`md5.c` de LwIP et de mbedTLS) | Comparaison des chemins, et « ? » si le doute subsiste |
 | CMSIS-Core 5.6 présenté comme la version 5.6 du dépôt CMSIS_5 | purl générique : ce sont deux numérotations différentes |
 | (0.4.0+stm32.2) Avec un chemin de projet relatif (`fwsbom cubef4 ...`), les composants faits d'en-têtes ou inclus par `#include` (CMSIS-Core, CMSIS Device, BSP Common, Fonts…) disparaissaient du SBOM : les `.d` contiennent des chemins absolus | Chemins comparés en absolu. Corrigé dans 0.4.0+stm32.3 |
+| (0.4.0+stm32.3) Version du package fausse sur les versions correctives : `package.xml` dit `Release="FW.H7.1.13.0" Patch="FW.H7.1.13.1"`, seul `Release` était lu | `Patch` prioritaire. Corrigé dans 0.4.0+stm32.4 |
+| (0.4.0+stm32.3) Release notes récentes de ST en minuscule (`v1.2.2 / 21-Jan-2022`) : la version du compilateur IAR citée plus bas (`V8.32.3`) était lue à la place | Entrée « version / date » prioritaire, sans tenir compte de la casse. Corrigé dans 0.4.0+stm32.4 |
+| (0.4.0+stm32.3) Archive précompilée rangée dans un composant connu (`USBPDCORE_*.a` de la bibliothèque USB-PD) présentée comme un fichier anonyme | Comptée avec le composant. Corrigé dans 0.4.0+stm32.4 |
 
 ## Ajouts
 
@@ -34,6 +37,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 - Composants faits d'en-têtes (CMSIS, pilotes BSP) : présents seulement si une source liée les inclut.
 
 - CMSIS Device, LibJPEG, packs X-CUBE du `.ioc`, newlib et libgcc.
+- Eclipse ThreadX USBX, FileX et LevelX ; bibliothèque USB-PD de ST (cœur et partie propre au composant).
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.
 - `fwsbom:st-modified` : date de la dernière modification de ST, lue dans `st_readme.txt`.
@@ -46,22 +50,21 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 Voir [docs/tests.md](docs/tests.md).
 
 - `tests/` : tests unitaires, sur des arborescences et des `.map` minimaux.
-- `tests/integration/test_stm32_builds.py` : suite d'intégration lancée par la CI. Elle compile 7 exemples
-  officiels de STM32CubeF4 v1.29.0 (SSL_Server, LwIP_HTTP_Server_Socket_RTOS, USBH_DynamicSwitch,
-  LibJPEG_Decoding, FatFs_USBDisk_MultipleAccess_RTOS, FatFs_USBDisk, HID_Standalone). Elle compare le SBOM
-  et le fichier CycloneDX produit par la ligne de commande à deux sources indépendantes de l'outil : les
-  infos DWARF du `.elf` et les fichiers `.d` du compilateur. Elle échoue si du code fournisseur placé dans
-  le binaire n'est couvert par aucun composant, si un composant est déclaré présent sans rien livrer, si
-  la liste ou les versions diffèrent de `tests/integration/<exemple>.json`, ou si le CycloneDX est invalide
-  ou incohérent.
+- `tests/integration/test_stm32_builds.py` : suite d'intégration lancée par la CI. Elle compile des exemples
+  officiels de ST de plusieurs familles STM32 (liste : `tests/integration/examples.json`) et compare le
+  SBOM et le fichier CycloneDX produit par la ligne de commande à deux sources indépendantes de l'outil :
+  les infos DWARF du `.elf` et les fichiers `.d` du compilateur. Elle échoue si du code fournisseur placé
+  dans le binaire n'est couvert par aucun composant, si un composant est déclaré présent sans rien livrer,
+  si la liste ou les versions diffèrent de `tests/integration/<exemple>.json`, ou si le CycloneDX est
+  invalide ou incohérent.
 - Vérifié par mutation : réintroduire l'oubli de Fonts, l'ancien bug « compilé = présent », l'oubli du
   BSP ou le comptage des simples en-têtes fait échouer ce test.
 
 En local (Linux ou WSL, avec arm-none-eabi-gcc) :
 
 ```bash
-tools/ci/fetch_cubef4.sh cubef4
-python3 -m unittest -v tests/integration/test_stm32_builds.py
+python3 tools/ci/fetch_cube.py cube F4_SSL_Server
+FWSBOM_EXAMPLES=F4_SSL_Server python3 -m unittest -v tests/integration/test_stm32_builds.py
 ```
 
 ## Limites
@@ -69,6 +72,6 @@ python3 -m unittest -v tests/integration/test_stm32_builds.py
 - `.map` GNU ld uniquement : Keil et IAR ne sont pas gérés.
 - LTO : testé seulement avec un fichier `.map` simulé.
 - `--scan` n'a pas été testé en ligne.
-- LibJPEG, HAL, CMSIS et USB n'ont pas de CPE : aucune recherche de CVE automatique.
-- Les tests d'intégration ne couvrent que STM32F4 et des exemples ST, pas encore un projet CubeMX utilisateur.
+- LibJPEG, HAL, CMSIS, LevelX, USB et USB-PD n'ont pas de CPE : aucune recherche de CVE automatique.
+- Les tests d'intégration ne couvrent que des exemples de ST, pas encore un projet CubeMX utilisateur, ni les projets TrustZone ou double cœur.
 - Sans fichiers `.d`, le suivi des `#include` ignore les `#if` : il peut lister un composant en trop.

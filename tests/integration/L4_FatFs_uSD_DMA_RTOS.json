@@ -1,0 +1,12 @@
+{
+  "BSP Common": "5.1.2",
+  "BSP STM32L476G_EVAL": "2.1.8",
+  "BSP stmpe1600": "1.1.1",
+  "BSP stmpe811": "2.0.3",
+  "CMSIS-Core": "5.3",
+  "FatFs": "R0.12c",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32L4xx CMSIS Device": "1.7.5",
+  "STM32L4xx HAL Driver": "1.13.6",
+  "newlib": ""
+}

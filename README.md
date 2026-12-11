@@ -1,158 +1,154 @@
-# fwsbom — fork STM32
+# fwsbom-stm32
 
 [![test](https://github.com/Xperience94/fwsbom-stm32/actions/workflows/test.yml/badge.svg)](https://github.com/Xperience94/fwsbom-stm32/actions/workflows/test.yml)
 
-Fork non officiel de [fwsbom](https://github.com/chen-embedded/fwsbom) 0.4.0, spécialisé pour les projets
-**STM32** (STM32CubeIDE, CubeMX). Il produit le SBOM (liste des composants logiciels, format CycloneDX)
-d'un firmware STM32, en ne gardant que ce qui est **réellement dans le binaire**.
+**Le SBOM d'un firmware STM32, limité à ce qui est réellement dans le binaire.**
 
-**Documentation :** [guide d'utilisation](docs/stm32.md) · [suite de tests](docs/tests.md) ·
-[différences avec la version d'origine](CHANGES-STM32.md)
+Un SBOM (*Software Bill of Materials*) est la liste des composants logiciels d'un produit, avec leur
+version. Il sert à savoir en quelques minutes si une nouvelle faille (CVE) vous concerne. Il devient
+obligatoire en Europe avec le Cyber Resilience Act (voir plus bas).
 
-### En bref
+Les outils SBOM habituels (Syft, Trivy…) cherchent des fichiers de gestionnaire de paquets. Un projet
+STM32 n'en a pas : la HAL, CMSIS, FreeRTOS, lwIP ou Mbed TLS sont copiés directement dans
+l'arborescence, et l'éditeur de liens jette ce qui ne sert pas. Résultat : des SBOM vides ou faux.
+
+fwsbom-stm32 lit la version de chaque composant **dans ses propres sources**, puis s'appuie sur le
+fichier `.map` de l'éditeur de liens et sur les fichiers `.d` du compilateur pour ne garder que ce qui a
+réellement atterri dans le firmware.
+
+C'est un fork de [fwsbom](https://github.com/chen-embedded/fwsbom) 0.4.0 (Chen Embedded Software LLC,
+Apache 2.0), corrigé et complété pour les projets STM32Cube. Il n'est ni publié ni soutenu par l'auteur
+d'origine.
+
+## Démarrage rapide
 
 ```bash
 pip install "git+https://github.com/Xperience94/fwsbom-stm32@main"
+
+# depuis le dossier du projet, après avoir compilé (STM32CubeIDE : Debug/ ou Release/)
 fwsbom . --map Release/projet.map --linked-only \
-    --name mon-produit --version 1.2.0 --supplier "Ma société" -o sbom.cdx.json --summary
+    --name mon-produit --version 1.2.0 --supplier "Ma société" \
+    -o sbom.cdx.json --summary
 ```
 
-Le SBOM liste la HAL, CMSIS, le BSP de la carte, les middlewares (FreeRTOS, lwIP, Mbed TLS, FatFs,
-LibJPEG, USB de ST…), newlib et libgcc, avec leur version lue dans les sources. Le fichier `.map` et les
-fichiers `.d` du compilateur servent à écarter ce que l'éditeur de liens n'a pas gardé.
-`pip install fwsbom` installe la version d'origine, pas ce fork.
+Python 3.9 ou plus, aucune dépendance. Sous Windows, si la commande `fwsbom` est introuvable :
+`python -m fwsbom ...`. Attention : `pip install fwsbom` installe la version d'origine, pas ce fork.
 
-### Comment c'est testé
-
-En plus des tests unitaires, la CI **compile 7 exemples officiels de ST** (STM32CubeF4 v1.29.0 : serveur
-SSL, serveur HTTP lwIP, décodage JPEG, USB Host et Device, FatFs, FreeRTOS) avec arm-none-eabi-gcc. Elle
-vérifie ensuite que le SBOM correspond au binaire :
-
-- tout le code fournisseur placé dans le binaire appartient à un composant du SBOM (rien d'oublié) ;
-- chaque composant du SBOM livre réellement du code (rien en trop) ;
-- composants et versions du fichier CycloneDX identiques aux références ; fichier valide selon le schéma
-  officiel.
-
-Le contrôle s'appuie sur des sources indépendantes de l'outil : les infos de débogage du `.elf` et les
-fichiers `.d` du compilateur. Détails, liste des tests et lancement en local : [docs/tests.md](docs/tests.md).
-
-### Limites
-
-`.map` GNU ld uniquement (pas Keil ni IAR) ; tests d'intégration sur STM32F4 seulement ; HAL, CMSIS,
-LibJPEG et USB de ST n'ont pas de CPE, donc pas de recherche de CVE automatique pour eux.
-
----
-
-*Le texte ci-dessous est celui du projet d'origine (en anglais).*
-
-# fwsbom
-
-[![test](https://github.com/chen-embedded/fwsbom/actions/workflows/test.yml/badge.svg)](https://github.com/chen-embedded/fwsbom/actions/workflows/test.yml) [![PyPI](https://img.shields.io/pypi/v/fwsbom)](https://pypi.org/project/fwsbom/)
-
-**SBOMs for bare-metal and RTOS firmware: the projects other SBOM tools miss.**
-
-Syft, Trivy and most SBOM generators look for package-manager lockfiles. A typical
-STM32 / NXP / Nordic / ESP firmware project has none. Its third-party code is vendored
-straight into the tree (FreeRTOS, Mbed TLS, lwIP, FatFs, HAL drivers), and
-`--gc-sections` decides what actually ships. The result is SBOMs that are empty or wrong.
-
-`fwsbom` reads the version numbers out of the vendored sources themselves. It then
-checks your **linker map file** to report only what really made it into the image.
+Exemple de résumé (`--summary`) pour l'exemple SSL_Server de STM32CubeF4 :
 
 ```
-$ fwsbom . --map build/app.map --linked-only --name gateway --version 2.4.1 \
-         --supplier "Acme Devices" -o sbom.cdx.json
 COMPONENT                    VERSION        LINKED  EVIDENCE
-CMSIS-Core                   5.6            ?       Drivers/CMSIS/Core/Include/cmsis_version.h
-FreeRTOS-Kernel              10.6.2         yes     Middlewares/FreeRTOS-Kernel/include/task.h
-lwIP                         2.1.3          yes     Middlewares/lwip/src/include/lwip/init.h
-Mbed TLS                     3.6.2          yes     Middlewares/mbedtls/include/mbedtls/build_info.h
-STM32F4xx HAL Driver         1.8.3          yes     Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c
-5 component(s)
+BSP STM324x9I_EVAL           3.0.4          yes     Drivers/BSP/STM324x9I_EVAL/Release_Notes.html
+BSP stmpe811                 2.0.3          yes     Drivers/BSP/Components/stmpe811/Release_Notes.html
+CMSIS-Core                   5.6            yes     Drivers/CMSIS/Include/cmsis_version.h
+FreeRTOS-Kernel              10.3.1         yes     Middlewares/Third_Party/FreeRTOS/Source/include/task.h
+lwIP                         2.1.2          yes     Middlewares/Third_Party/LwIP/src/include/lwip/init.h
+Mbed TLS                     2.16.2         yes     Middlewares/Third_Party/mbedTLS/include/mbedtls/version.h
+STM32Cube FW_F4              1.29.0         ?       package.xml
+STM32F4xx CMSIS Device       2.6.12         yes     Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h
+STM32F4xx HAL Driver         1.8.6          yes     Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c
+Utilities Fonts              1.0.3          yes     Utilities/Fonts/Release_Notes.html
+newlib                       4.4.0          yes     libc_nano.a
+libgcc                       13.2.1         yes     libgcc.a
+...                          (16 composants au total)
 ```
 
-The output is CycloneDX 1.5 JSON. Each component carries a purl, and a CPE where NVD
-has one, so the SBOM can be fed straight into Dependency-Track, OSV-Scanner or Grype
-for vulnerability monitoring:
+Le fichier produit est au format **CycloneDX 1.5** (JSON), lisible par Dependency-Track, Grype,
+OSV-Scanner… Chaque composant a un purl, un CPE quand le NVD en a un, et des propriétés `fwsbom:*` qui
+disent d'où vient la version et combien d'octets il occupe dans le binaire.
 
-```
-$ fwsbom . -o sbom.cdx.json && grype sbom:sbom.cdx.json
-```
+## Ce qui est détecté
 
-CPEs are checked against the NVD product dictionary. Products filed under several vendors
-(e.g. Mbed TLS: `arm` and `trustedfirmware`) get all of their CPEs, so matches are not lost to vendor naming.
+| Catégorie | Composants |
+|---|---|
+| ST | HAL et CMSIS Device (toutes familles), CMSIS-Core, BSP de la carte et de ses composants, `Utilities`, version du package STM32Cube (`package.xml`, `.ioc`) |
+| RTOS | FreeRTOS, Eclipse ThreadX (Azure RTOS) |
+| Réseau / sécurité | lwIP, FreeRTOS-Plus-TCP, NetX Duo, coreMQTT, Mbed TLS 2/3/4, wolfSSL |
+| USB | Bibliothèques USB Device, USB Host et USB-PD de ST, Eclipse ThreadX USBX, TinyUSB |
+| Stockage / données | FatFs, Eclipse ThreadX FileX et LevelX, littlefs, cJSON, nanopb, LibJPEG |
+| Démarrage | MCUboot |
+| Chaîne de compilation | newlib, libgcc, bibliothèques précompilées (`.a`) |
 
-## Check for known vulnerabilities in one step: `--scan`
+La colonne `LINKED` vaut `yes` (dans le binaire), `no` (présent dans l'arborescence mais écarté par
+l'éditeur de liens ; retiré avec `--linked-only`) ou `?` (impossible à dire, par exemple avec la LTO).
 
-```
-$ fwsbom . --map build/app.map --linked-only --scan
-COMPONENT                    VERSION        LINKED  KNOWN VULNERABILITIES
-cJSON                        1.7.12         yes     5 (1 critical, 2 high, 1 medium, 1 low); fixed versions include 1.7.18
-FatFs                        R0.12          yes     6 (3 high, 3 medium); fixed versions include r0.16
-FreeRTOS-Kernel              10.0.1         yes     6 (4 critical, 2 high); fixed versions include 10.4.3, 10.6.2, 11.3.1
-littlefs                     2.9            no      (not linked into the image, not checked)
-Mbed TLS                     2.16.0         yes     39 (4 critical, 13 high, 22 medium); fixed versions include 3.6.4, 3.6.5, 3.6.6
-```
+## Recherche de failles : `--scan`
 
-`--scan` looks up each component in the [NVD](https://nvd.nist.gov/) (no extra install) and
-**only checks code that is actually linked into the image**, so libraries the linker dropped
-don't produce false alarms. Findings are added to the SBOM's CycloneDX `vulnerabilities`
-section, and CVEs in CISA's Known Exploited Vulnerabilities catalog are flagged.
-
-- `--fail-on critical|high|medium|low|exploited` exits with code 1, to fail a CI build.
-- Without an API key NVD allows ~5 requests per 30 s (about 7 s per component). A free
-  [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) in `NVD_API_KEY` makes it ~10x faster.
-- A listed vulnerability means the *version* is affected according to NVD. Whether your product
-  is exploitable depends on configuration and use: triage before acting.
-
-## Install
-
-```
-pip install fwsbom
+```bash
+fwsbom . --map Release/projet.map --linked-only --scan --fail-on critical
 ```
 
-Requires Python 3.9+ (tested on Linux and Windows) and has no dependencies.
+`--scan` interroge le [NVD](https://nvd.nist.gov/) pour chaque composant **présent dans le binaire**, ajoute
+les CVE trouvées au fichier CycloneDX et signale celles du catalogue CISA KEV (failles activement
+exploitées). `--fail-on` fait échouer la commande (code 1) au-delà d'une gravité : pratique en CI. Une
+clé d'API NVD gratuite dans `NVD_API_KEY` accélère la recherche d'environ 10 fois.
 
-**Windows:** if `fwsbom` is "not recognized" after installing (common with the Microsoft Store Python,
-whose scripts folder isn't on PATH), run it as **`python -m fwsbom ...`**. It's the same tool.
-Install Grype with **`winget install Anchore.Grype`**, then open a new terminal.
+Une CVE listée signifie que la *version* est concernée selon le NVD ; l'exploitabilité dépend de votre
+configuration. HAL, CMSIS, LibJPEG et les bibliothèques USB de ST n'ont pas de CPE : pas de recherche
+automatique pour eux.
 
-## Detected components
+## Fiabilité : comment c'est testé
 
-**RTOS:** FreeRTOS-Kernel · Eclipse ThreadX (Azure RTOS)
-**Networking / IoT:** lwIP · FreeRTOS-Plus-TCP · NetX Duo · coreMQTT · Mbed TLS (2.x/3.x/4.x) · wolfSSL
-**Boot:** MCUboot
-**USB:** TinyUSB · STM32 USB Device / Host libraries
-**Storage / data:** FatFs · littlefs · cJSON · nanopb
-**Vendor:** CMSIS-Core · STM32Cube HAL drivers (all families) · **STM32Cube firmware package version from
-the CubeMX `.ioc` file** (e.g. `STM32Cube FW_L4 1.18.1`)
+En plus de 31 tests unitaires, la CI **compile 15 exemples officiels de ST sur 6 familles** avec
+arm-none-eabi-gcc, puis compare le SBOM au binaire obtenu :
 
-The `LINKED` column means:
-- `yes`: at least one of the component's sources ended up in the image
-- `no`: compiled or vendored, but nothing reached the image (dropped with `--linked-only`)
-- `?`: the component is header-only, or no map file was given
+| Famille | Cœur | Exemples |
+|---|---|---|
+| STM32F4 | Cortex-M4F | serveur SSL, serveur HTTP lwIP, décodage JPEG, USB Host / Device, FatFs, FreeRTOS (7 exemples) |
+| STM32F7 | Cortex-M7 | serveur HTTP lwIP + FreeRTOS (projet SW4STM32) |
+| STM32G0 | Cortex-M0+ | FatFs + FreeRTOS sur carte SD |
+| STM32H7 | Cortex-M7 | serveur SSL (Mbed TLS, lwIP, FreeRTOS), décodage JPEG |
+| STM32L4 | Cortex-M4F | FatFs + FreeRTOS, USB Device stockage de masse |
+| STM32U5 | Cortex-M33 | client MQTT (ThreadX, NetX Duo, Wi-Fi), USB HID + CDC (USBX, USB-PD) |
 
-Missing a library you use? Open an issue. Adding a detector takes about 5 lines.
+Pour chacun, la suite vérifie avec des sources indépendantes de l'outil (infos de débogage DWARF du
+`.elf`, fichiers `.d` du compilateur) que :
 
-## Why this matters now: EU Cyber Resilience Act
+- **rien n'est oublié** : chaque octet de code fournisseur du binaire appartient à un composant du SBOM ;
+- **rien n'est en trop** : chaque composant du SBOM livre réellement du code ;
+- **les versions sont stables** : composants et versions identiques aux références relues à la main ;
+- **le fichier CycloneDX est correct** : schéma officiel, purl et CPE cohérents, même résultat avec un
+  chemin relatif ou absolu.
 
-- **Since 11 Sep 2026**, manufacturers of products with digital elements sold in the EU
-  must report actively exploited vulnerabilities to ENISA within **24 hours**. Without a
-  component inventory you cannot tell whether a new CVE affects you in time.
-- **From 11 Dec 2027**, a machine-readable SBOM is part of the mandatory technical documentation.
-- Penalties reach €15M or 2.5% of global turnover.
+Ces tests ont déjà trouvé et fait corriger plusieurs bugs : composants perdus avec un chemin relatif,
+version de package fausse sur les versions correctives, versions lues à la place de celle du compilateur
+IAR, USBX et USB-PD absents. Détails : [docs/tests.md](docs/tests.md).
 
-## Need help getting CRA-ready?
+## Documentation
 
-`fwsbom` is free and Apache-2.0. Chen Embedded Software LLC also offers:
+- [Guide d'utilisation](docs/stm32.md) : installer, compiler, générer, lire chaque champ, utiliser en CI.
+- [Suite de tests](docs/tests.md) : principe, exemples, ce que vérifie chaque test, lancement en local.
+- [Différences avec fwsbom 0.4.0](CHANGES-STM32.md) : corrections et ajouts de ce fork.
 
-- **CRA Firmware Readiness Kit**: policy templates, vulnerability-handling process,
-  ENISA report templates and a CI pipeline that regenerates and monitors your SBOM.
-- **Firmware CRA assessment** (waitlist): a fixed-price review of your firmware, secure boot,
-  update mechanism and SBOM, with a prioritised gap report.
+## Dans une CI GitHub
 
-Contact: **chenembeddedsoftware@gmail.com** (or open an issue for bugs and feature requests)
+```yaml
+- uses: Xperience94/fwsbom-stm32@main
+  with:
+    map: Release/projet.map      # active --linked-only
+    name: mon-produit
+    supplier: Ma société
+    scan: "true"
+    fail-on: critical
+```
 
-## License
+## Limites
 
-Apache-2.0 © 2026 Chen Embedded Software LLC
+- Fichiers `.map` de GNU ld (arm-none-eabi-gcc) uniquement : pas Keil, pas IAR.
+- Avec la LTO, la présence des composants n'est pas déterminable (`?`).
+- Sans fichiers `.d`, les composants faits d'en-têtes sont estimés en suivant les `#include`, sans
+  évaluer les `#if` : un composant peut apparaître en trop.
+- Testé sur les exemples de ST, pas encore sur un projet CubeMX d'utilisateur.
+
+## Pourquoi maintenant : le Cyber Resilience Act
+
+- **Depuis le 11 septembre 2026**, les fabricants de produits numériques vendus dans l'UE doivent signaler
+  les failles activement exploitées à l'ENISA sous **24 heures**. Sans inventaire des composants, impossible
+  de savoir à temps si une CVE vous concerne.
+- **À partir du 11 décembre 2027**, un SBOM lisible par machine fait partie de la documentation technique
+  obligatoire.
+
+## Licence
+
+Apache 2.0. © 2026 Chen Embedded Software LLC pour fwsbom ; modifications de ce fork sous la même licence.
+Voir [LICENSE](LICENSE) et [NOTICE](NOTICE).

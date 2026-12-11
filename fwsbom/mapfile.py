@@ -141,10 +141,11 @@ def compiled_sources(path: str) -> Set[str]:
 
 
 def _index_sources(root: str, comp_roots: List[str], skip_dirs: Set[str], compiled: Optional[Set[str]]):
-    """stem -> [(path parts, owning component index or None)], the deepest component root wins."""
+    """stem -> [(path parts, owning component index or None)], the deepest component root wins.
+    Also returns the archives (.a/.lib) of the tree: file name -> owning component indices (None: no component)."""
     by_depth = sorted(range(len(comp_roots)), key=lambda i: -len(comp_roots[i]))
     index = defaultdict(list)
-    has_sources, archives = set(), set()
+    has_sources, archives = set(), defaultdict(set)
     for dirpath, dirnames, files in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in skip_dirs]
         here = os.path.normpath(dirpath)
@@ -153,7 +154,7 @@ def _index_sources(root: str, comp_roots: List[str], skip_dirs: Set[str], compil
         for f in files:
             ext = os.path.splitext(f)[1].lower()
             if ext in (".a", ".lib"):
-                archives.add(f)
+                archives[f].add(owner)
             if ext in SOURCE_EXT:
                 if owner is not None:
                     has_sources.add(owner)
@@ -183,6 +184,13 @@ def analyse(root: str, map_path: str, comp_roots: List[str], skip_dirs: Set[str]
             continue
         if _LTO.search(p.member):
             out.lto = True
+            continue
+        # A prebuilt archive shipped inside a detected component (ST's USB-PD core: Core/lib/USBPDCORE_*.a)
+        # is part of that component.
+        owners = archives.get(os.path.basename(p.archive)) if p.archive else None
+        if owners and len(owners) == 1 and None not in owners:
+            i = next(iter(owners))
+            out.sizes[i] = out.sizes.get(i, 0) + p.size
             continue
         obj = _parts(p.source_hint)
         cands = index.get(obj[-1], [])

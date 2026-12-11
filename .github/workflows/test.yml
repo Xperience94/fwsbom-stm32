@@ -50,23 +50,32 @@ jobs:
           print("action OK:", names)
           PY
 
+  examples:
+    # The integration matrix comes from tests/integration/examples.json: adding an example needs no edit here.
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          ex = json.load(open("tests/integration/examples.json"))["examples"]
+          print("matrix=" + json.dumps({"include": [{"example": n, "package": e["package"]} for n, e in ex.items()]}))
+          PY
+
   stm32-integration:
-    # Integration test suite (tests/integration/test_stm32_builds.py): builds real ST examples with
-    # arm-none-eabi-gcc and checks the SBOM and the CycloneDX file against the ELF's DWARF info and the
-    # compiler's .d files. Unit tests use tiny synthetic trees and cannot see a component forgotten in a
-    # real build; this job can. Examples are listed in tests/integration/examples.json.
+    # Integration test suite (tests/integration/test_stm32_builds.py): builds real ST examples from several
+    # STM32 families with arm-none-eabi-gcc and checks the SBOM and the CycloneDX file against the ELF's
+    # DWARF info and the compiler's .d files. Unit tests use tiny synthetic trees and cannot see a component
+    # forgotten in a real build; this job can.
+    needs: examples
+    name: stm32 ${{ matrix.example }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        example:
-          - SSL_Server
-          - FatFs_USBDisk
-          - HID_Standalone
-          - LibJPEG_Decoding
-          - FatFs_USBDisk_MultipleAccess_RTOS
-          - LwIP_HTTP_Server_Socket_RTOS
-          - USBH_DynamicSwitch
+      matrix: ${{ fromJSON(needs.examples.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -76,15 +85,15 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
           python -m pip install --quiet "cyclonedx-python-lib[json-validation]"
-      - name: Cache STM32CubeF4
+      - name: Cache the STM32Cube package
         id: cube
         uses: actions/cache@v6
         with:
-          path: cubef4
-          key: stm32cubef4-v1.29.0-${{ hashFiles('tools/ci/fetch_cubef4.sh', 'tests/integration/examples.json') }}
-      - name: Fetch STM32CubeF4 v1.29.0
+          path: cube/${{ matrix.package }}
+          key: cube-${{ matrix.example }}-${{ hashFiles('tools/ci/fetch_cube.py', 'tests/integration/examples.json') }}
+      - name: Fetch STM32Cube ${{ matrix.package }}
         if: steps.cube.outputs.cache-hit != 'true'
-        run: tools/ci/fetch_cubef4.sh cubef4
+        run: python tools/ci/fetch_cube.py cube ${{ matrix.example }}
       - name: Integration tests (${{ matrix.example }})
         env:
           FWSBOM_EXAMPLES: ${{ matrix.example }}

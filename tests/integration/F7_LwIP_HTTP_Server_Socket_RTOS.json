@@ -1,0 +1,15 @@
+{
+  "BSP Common": "4.0.1",
+  "BSP STM32F769I_EVAL": "2.1.2",
+  "BSP dp83848": "1.0.2",
+  "BSP otm8009a": "1.0.7",
+  "CMSIS-Core": "5.1",
+  "FreeRTOS-Kernel": "10.2.0",
+  "STM32F7xx CMSIS Device": "1.2.11",
+  "STM32F7xx HAL Driver": "1.3.4",
+  "Utilities Fonts": "1.0.0",
+  "Utilities Log": "1.0.1",
+  "libgcc": "",
+  "lwIP": "2.1.2",
+  "newlib": ""
+}

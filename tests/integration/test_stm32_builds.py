@@ -11,10 +11,12 @@ One test class per example of examples.json. Each class builds the example once 
     schema, components, versions, purls, linkage properties, package and toolchain entries;
   * that a relative and an absolute package path give the same SBOM.
 
-Needs arm-none-eabi-gcc on PATH and STM32CubeF4 v1.29.0 (tools/ci/fetch_cubef4.sh). Skipped otherwise.
+Examples come from several STM32 families (F4, F7, G0, H7, L4, U5), each from its STM32Cube package.
+Needs arm-none-eabi-gcc on PATH and the packages fetched by tools/ci/fetch_cube.py. An example whose
+package is missing is skipped.
 
-    FWSBOM_CUBEF4=cubef4                package root (default: cubef4 in the repository)
-    FWSBOM_EXAMPLES=SSL_Server,...      only these examples (default: all)
+    FWSBOM_CUBE=cube                    folder holding the packages, cube/F4, cube/H7... (default: cube)
+    FWSBOM_EXAMPLES=F4_SSL_Server,...   only these examples (default: all)
     FWSBOM_BUILD=build-integration      where builds go (default: build-integration in the repository)
     FWSBOM_UPDATE=1                     write tests/integration/<example>.json from this run
 
@@ -36,15 +38,13 @@ import check_sbom  # noqa: E402
 
 with open(os.path.join(HERE, "examples.json"), encoding="utf-8") as _fh:
     CONFIG = json.load(_fh)
-PACKAGE = os.path.abspath(os.environ.get("FWSBOM_CUBEF4", os.path.join(REPO, "cubef4")))
+CUBE = os.path.abspath(os.environ.get("FWSBOM_CUBE", os.path.join(REPO, "cube")))
 BUILD = os.path.abspath(os.environ.get("FWSBOM_BUILD", os.path.join(REPO, "build-integration")))
 UPDATE = os.environ.get("FWSBOM_UPDATE") == "1"
 SELECTED = [e for e in os.environ.get("FWSBOM_EXAMPLES", "").split(",") if e] or list(CONFIG["examples"])
 TOOLCHAIN = check_sbom.TOOLCHAIN_VERSIONED
 
-MISSING = ("arm-none-eabi-gcc not on PATH" if not shutil.which("arm-none-eabi-gcc") else
-           "no STM32CubeF4 at {} (run tools/ci/fetch_cubef4.sh)".format(PACKAGE)
-           if not os.path.isdir(os.path.join(PACKAGE, "Drivers")) else None)
+NO_GCC = None if shutil.which("arm-none-eabi-gcc") else "arm-none-eabi-gcc not on PATH"
 
 
 def flatten(components):
@@ -68,28 +68,35 @@ def fwsbom(package, map_path, name, out):
         return json.load(fh)
 
 
-@unittest.skipIf(MISSING, MISSING)
+@unittest.skipIf(NO_GCC, NO_GCC)
 class Example(unittest.TestCase):
     example = None  # set by the generated subclasses
 
     @classmethod
     def setUpClass(cls):
-        cls.project = os.path.join(PACKAGE, CONFIG["examples"][cls.example])
+        spec = CONFIG["examples"][cls.example]
+        cls.package_id = spec["package"]
+        cls.package = CONFIG["packages"][cls.package_id]
+        cls.root = os.path.join(CUBE, cls.package_id)
+        cls.project = os.path.join(cls.root, spec["project"])
+        if not os.path.isfile(os.path.join(cls.project, ".cproject")):
+            raise unittest.SkipTest("{} not fetched (tools/ci/fetch_cube.py {} {})".format(
+                spec["project"], os.path.relpath(CUBE, REPO), cls.example))
         cls.build = os.path.join(BUILD, cls.example)
         cls.expected_path = os.path.join(HERE, cls.example + ".json")
         cls.map = os.path.join(cls.build, "firmware.map")
         if not os.path.isfile(cls.map):
-            build_cubeide.build(os.path.join(cls.project, "STM32CubeIDE"), cls.build)
+            build_cubeide.build(cls.project, cls.build)
         # A new example has no reference yet: this run records one next to the build for review
         # (test_expected_file_is_committed fails until it is copied into tests/integration).
         cls.expected_file = cls.expected_path if os.path.isfile(cls.expected_path) and not UPDATE else (
             cls.expected_path if UPDATE else os.path.join(cls.build, cls.example + ".json"))
         if cls.expected_file != cls.expected_path or UPDATE:
-            check_sbom.check(PACKAGE, cls.build, cls.expected_file, update=True)
+            check_sbom.check(cls.root, cls.build, cls.expected_file, update=True)
         with open(cls.expected_file, encoding="utf-8") as fh:
             cls.expected = json.load(fh)
         # The CycloneDX file the way a user produces it: package path relative to the working directory.
-        rel = os.path.relpath(PACKAGE, REPO)
+        rel = os.path.relpath(cls.root, REPO)
         cls.bom = fwsbom(rel, os.path.relpath(cls.map, REPO), cls.example, os.path.join(cls.build, "sbom.cdx.json"))
         cls.components = list(flatten(cls.bom["components"]))
 
@@ -108,7 +115,7 @@ class Example(unittest.TestCase):
 
     # -- SBOM against the binary -------------------------------------------------------------------------
     def check_binary(self, deps):
-        r = check_sbom.check(PACKAGE, self.build, self.expected_file, deps=deps)
+        r = check_sbom.check(self.root, self.build, self.expected_file, deps=deps)
         print("\n  [{} | {}] {}".format(self.example, deps or "#include", r["summary"]), file=sys.stderr)
         self.assertEqual(r["errors"], [])
 
@@ -139,9 +146,9 @@ class Example(unittest.TestCase):
         self.assertEqual(got, want)
 
     def test_cyclonedx_package(self):
-        pkg = CONFIG["package"]
-        found = {c["name"]: c.get("version") for c in self.components if props(c).get("fwsbom:kind") == ["package"]}
-        self.assertEqual(found.get(pkg["name"]), pkg["version"])
+        # The example's .ioc may add a second entry (the package version CubeMX generated it with).
+        found = {(c["name"], c.get("version")) for c in self.components if props(c).get("fwsbom:kind") == ["package"]}
+        self.assertIn((self.package["name"], self.package["version"]), found)
 
     def test_cyclonedx_entries_are_consistent(self):
         refs = [c["bom-ref"] for c in self.components]
@@ -166,7 +173,7 @@ class Example(unittest.TestCase):
                     self.assertIn(":" + c["version"].lower() + ":", c["cpe"].lower())
 
     def test_relative_and_absolute_package_path_agree(self):
-        absolute = fwsbom(os.path.abspath(PACKAGE), os.path.abspath(self.map), self.example,
+        absolute = fwsbom(self.root, os.path.abspath(self.map), self.example,
                           os.path.join(self.build, "sbom-abs.cdx.json"))
         names = lambda bom: sorted((c["name"], c.get("version", "")) for c in flatten(bom["components"]))
         self.assertEqual(names(absolute), names(self.bom))

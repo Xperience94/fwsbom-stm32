@@ -1,12 +1,27 @@
 {
-  "package": {"name": "STM32Cube FW_F4", "version": "1.29.0"},
+  "packages": {
+    "F4": {"repo": "STMicroelectronics/STM32CubeF4", "tag": "v1.29.0", "name": "STM32Cube FW_F4", "version": "1.29.0", "core": "Cortex-M4F"},
+    "F7": {"repo": "STMicroelectronics/STM32CubeF7", "tag": "v1.18.0", "name": "STM32Cube FW_F7", "version": "1.18.0", "core": "Cortex-M7 (FPU double)"},
+    "G0": {"repo": "STMicroelectronics/STM32CubeG0", "tag": "v1.6.3", "name": "STM32Cube FW_G0", "version": "1.6.3", "core": "Cortex-M0+ (sans FPU)"},
+    "H7": {"repo": "STMicroelectronics/STM32CubeH7", "tag": "v1.13.1", "name": "STM32Cube FW_H7", "version": "1.13.1", "core": "Cortex-M7 (FPU double)"},
+    "L4": {"repo": "STMicroelectronics/STM32CubeL4", "tag": "v1.18.2", "name": "STM32Cube FW_L4", "version": "1.18.2", "core": "Cortex-M4F"},
+    "U5": {"repo": "STMicroelectronics/STM32CubeU5", "tag": "v1.9.0", "name": "STM32Cube FW_U5", "version": "1.9.0", "core": "Cortex-M33"}
+  },
   "examples": {
-    "SSL_Server": "Projects/STM324x9I_EVAL/Applications/mbedTLS/SSL_Server",
-    "FatFs_USBDisk": "Projects/STM324x9I_EVAL/Applications/FatFs/FatFs_USBDisk",
-    "HID_Standalone": "Projects/STM324x9I_EVAL/Applications/USB_Device/HID_Standalone",
-    "LibJPEG_Decoding": "Projects/STM324x9I_EVAL/Applications/LibJPEG/LibJPEG_Decoding",
-    "FatFs_USBDisk_MultipleAccess_RTOS": "Projects/STM324x9I_EVAL/Applications/FatFs/FatFs_USBDisk_MultipleAccess_RTOS",
-    "LwIP_HTTP_Server_Socket_RTOS": "Projects/STM324x9I_EVAL/Applications/LwIP/LwIP_HTTP_Server_Socket_RTOS",
-    "USBH_DynamicSwitch": "Projects/STM324x9I_EVAL/Applications/USB_Host/DynamicSwitch_Standalone"
+    "F4_SSL_Server": {"package": "F4", "project": "Projects/STM324x9I_EVAL/Applications/mbedTLS/SSL_Server/STM32CubeIDE"},
+    "F4_FatFs_USBDisk": {"package": "F4", "project": "Projects/STM324x9I_EVAL/Applications/FatFs/FatFs_USBDisk/STM32CubeIDE"},
+    "F4_HID_Standalone": {"package": "F4", "project": "Projects/STM324x9I_EVAL/Applications/USB_Device/HID_Standalone/STM32CubeIDE"},
+    "F4_LibJPEG_Decoding": {"package": "F4", "project": "Projects/STM324x9I_EVAL/Applications/LibJPEG/LibJPEG_Decoding/STM32CubeIDE"},
+    "F4_FatFs_USBDisk_MultipleAccess_RTOS": {"package": "F4", "project": "Projects/STM324x9I_EVAL/Applications/FatFs/FatFs_USBDisk_MultipleAccess_RTOS/STM32CubeIDE"},
+    "F4_LwIP_HTTP_Server_Socket_RTOS": {"package": "F4", "project": "Projects/STM324x9I_EVAL/Applications/LwIP/LwIP_HTTP_Server_Socket_RTOS/STM32CubeIDE"},
+    "F4_USBH_DynamicSwitch": {"package": "F4", "project": "Projects/STM324x9I_EVAL/Applications/USB_Host/DynamicSwitch_Standalone/STM32CubeIDE"},
+    "F7_LwIP_HTTP_Server_Socket_RTOS": {"package": "F7", "project": "Projects/STM32F769I_EVAL/Applications/LwIP/LwIP_HTTP_Server_Socket_RTOS/SW4STM32/STM32F769I_EVAL"},
+    "G0_FatFs_MultiAccess_RTOS": {"package": "G0", "project": "Projects/STM32G0C1E-EV/Applications/FatFs/FatFs_MultiAccess_RTOS/STM32CubeIDE"},
+    "H7_SSL_Server": {"package": "H7", "project": "Projects/STM32H743I-EVAL/Applications/mbedTLS/SSL_Server/STM32CubeIDE"},
+    "H7_LibJPEG_Decoding": {"package": "H7", "project": "Projects/STM32H743I-EVAL/Applications/LibJPEG/LibJPEG_Decoding/STM32CubeIDE"},
+    "L4_FatFs_uSD_DMA_RTOS": {"package": "L4", "project": "Projects/STM32L476G-EVAL/Applications/FatFs/FatFs_uSD_DMA_RTOS/STM32CubeIDE"},
+    "L4_USBD_MSC_Standalone": {"package": "L4", "project": "Projects/STM32L476G-EVAL/Applications/USB_Device/MSC_Standalone/STM32CubeIDE"},
+    "U5_Nx_MQTT_Client": {"package": "U5", "project": "Projects/B-U585I-IOT02A/Applications/NetXDuo/Nx_MQTT_Client/STM32CubeIDE"},
+    "U5_Ux_Device_HID_CDC_ACM": {"package": "U5", "project": "Projects/B-U585I-IOT02A/Applications/USBX/Ux_Device_HID_CDC_ACM/STM32CubeIDE"}
   }
 }

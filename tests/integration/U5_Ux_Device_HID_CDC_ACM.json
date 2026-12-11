@@ -1,0 +1,13 @@
+{
+  "BSP B-U585I-IOT02A": "1.4.2",
+  "BSP tcpp0203": "1.2.2",
+  "CMSIS-Core": "5.6",
+  "Eclipse ThreadX": "6.4.0",
+  "Eclipse ThreadX USBX": "6.4.0",
+  "STM32 USB-PD Core Library": "4.3.3",
+  "STM32 USB-PD Device Library": "3.3.2",
+  "STM32U5xx CMSIS Device": "1.4.3",
+  "STM32U5xx HAL Driver": "1.6.3",
+  "libgcc": "",
+  "newlib": ""
+}

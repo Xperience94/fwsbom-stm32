@@ -95,9 +95,15 @@ def _mcuboot(text):
     return v + ("-" + extra.group(1) if extra else "")
 
 
+_RELEASE_ENTRY = re.compile(r"\b[vV](\d+\.\d+\.\d+)\s*/\s*\d{1,2}[-\s]+[A-Za-z]+[-\s]+\d{4}")
+
+
 def _st_release_notes(text):
-    # ST release notes list the newest version first, e.g. "V2.11.6"
-    m = re.search(r"\bV(\d+\.\d+\.\d+)\b", text)
+    # ST release notes list the newest version first, as "V2.11.6 / 23-May-2025" or, in newer notes,
+    # "v1.2.2 / 21-Jan-2022". Toolchain versions follow ("IAR EWARM V8.32.3"): read a release entry first,
+    # and only fall back to the first "V1.2.3" when the notes have no dated entry.
+    plain = re.sub(r"<[^>]+>|&nbsp;|&#160;", " ", text)
+    m = _RELEASE_ENTRY.search(plain) or re.search(r"\bV(\d+\.\d+\.\d+)\b", text)
     return m.group(1) if m else None
 
 
@@ -210,6 +216,24 @@ DETECTORS = [
              purl="pkg:github/eclipse-threadx/netxduo@v{v}",
              cpe=("cpe:2.3:a:eclipse:threadx_netx_duo:{v}:*:*:*:*:*:*:*",
                   "cpe:2.3:o:microsoft:azure_rtos_netx_duo:{v}:*:*:*:*:*:*:*")),
+    # USBX keeps ux_api.h one level deeper than the other ThreadX modules (common/core/inc).
+    Detector("Eclipse ThreadX USBX", "Eclipse Foundation (formerly Azure RTOS)", "ux_api.h",
+             _join_defines("USBX_MAJOR_VERSION", "USBX_MINOR_VERSION", "USBX_PATCH_VERSION"),
+             root_levels=4, license="MIT",
+             purl="pkg:github/eclipse-threadx/usbx@v{v}",
+             cpe=("cpe:2.3:a:eclipse:threadx_usbx:{v}:*:*:*:*:*:*:*",
+                  "cpe:2.3:o:microsoft:azure_rtos_usbx:{v}:*:*:*:*:*:*:*")),
+    Detector("Eclipse ThreadX FileX", "Eclipse Foundation (formerly Azure RTOS)", "fx_api.h",
+             _join_defines("FILEX_MAJOR_VERSION", "FILEX_MINOR_VERSION", "FILEX_PATCH_VERSION"),
+             root_levels=3, license="MIT",
+             purl="pkg:github/eclipse-threadx/filex@v{v}",
+             cpe=("cpe:2.3:a:eclipse:threadx_filex:{v}:*:*:*:*:*:*:*",
+                  "cpe:2.3:o:microsoft:azure_rtos_filex:{v}:*:*:*:*:*:*:*")),
+    # No CPE in the NVD dictionary for LevelX.
+    Detector("Eclipse ThreadX LevelX", "Eclipse Foundation (formerly Azure RTOS)", "lx_api.h",
+             _join_defines("LEVELX_MAJOR_VERSION", "LEVELX_MINOR_VERSION", "LEVELX_PATCH_VERSION"),
+             root_levels=3, license="MIT",
+             purl="pkg:github/eclipse-threadx/levelx@v{v}"),
     Detector("MCUboot", "MCUboot project (Linaro)", "VERSION", _mcuboot,
              root_levels=3, license="Apache-2.0",
              purl="pkg:github/mcu-tools/mcuboot@v{v}", path_hint="mcuboot"),
@@ -233,6 +257,17 @@ DETECTORS = [
     Detector("STM32 USB Host Library", "STMicroelectronics", "usbh_core.c", _unversioned,
              root_levels=3, license="SLA0044 / Apache-2.0 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usb-host"),
+    # USB Power Delivery: the core ships mostly as prebuilt .a files (USBPDCORE_*.a), next to the per-family
+    # device part. Both live under Middlewares/ST/STM32_USBPD_Library and have their own release notes.
+    Detector("STM32 USB-PD Core Library", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="SLA0044 (see package)",
+             purl="pkg:github/STMicroelectronics/stm32-mw-usbpd-core@v{v}", path_hint="stm32_usbpd_library/core/"),
+    Detector("STM32 USB-PD Device Library", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="SLA0044 (see package)",
+             purl="pkg:generic/stmicroelectronics/usbpd-device@{v}", path_hint="stm32_usbpd_library/devices/"),
+    Detector("STM32 USB-PD Core Library", "STMicroelectronics", "usbpd_core.h", _unversioned,
+             root_levels=2, license="SLA0044 (see package)",
+             purl="pkg:github/STMicroelectronics/stm32-mw-usbpd-core"),
     # No CPE: not checked against the NVD dictionary, so the component is reported as "not checkable".
     Detector("LibJPEG", "Independent JPEG Group", "jversion.h", _libjpeg,
              root_levels=2, license="IJG", purl="pkg:generic/libjpeg@{v}"),
@@ -262,6 +297,8 @@ _DEVICE_FILE = re.compile(r"^stm32\w+xx\.h$", re.I)
 
 _ST_MODULE = re.compile(r"(?:^|/)(drivers/bsp/components|drivers/bsp|utilities)/([^/]+)/([^/]+)$")
 _PACKAGE_XML = re.compile(r'<PackDescription\s+Release="FW\.(\w+)\.(\d+\.\d+\.\d+)"')
+# Patch releases keep Release="FW.H7.1.13.0" and add Patch="FW.H7.1.13.1": the patch is the installed version.
+_PACKAGE_PATCH = re.compile(r'<PackDescription\b[^>]*\bPatch="FW\.\w+\.(\d+\.\d+\.\d+)"')
 
 
 def _st_module(path, fname):
@@ -346,12 +383,15 @@ def detect(root: str) -> List[Component]:
                 evidence=[os.path.relpath(path, root).replace("\\", "/")]))
             continue
         if fname == "package.xml":
-            m = _PACKAGE_XML.search(_read(path, 20_000))
+            text = _read(path, 20_000)
+            m = _PACKAGE_XML.search(text)
             if m:
-                found.setdefault(("STM32Cube FW_" + m.group(1), m.group(2), os.path.normpath(dirpath)), Component(
-                    name="STM32Cube FW_" + m.group(1), version=m.group(2), supplier="STMicroelectronics",
+                patch = _PACKAGE_PATCH.search(text)
+                ver = patch.group(1) if patch else m.group(2)
+                found.setdefault(("STM32Cube FW_" + m.group(1), ver, os.path.normpath(dirpath)), Component(
+                    name="STM32Cube FW_" + m.group(1), version=ver, supplier="STMicroelectronics",
                     root=os.path.normpath(dirpath), license="See package", linkable=False, kind="package",
-                    purl="pkg:github/STMicroelectronics/STM32Cube{}@v{}".format(m.group(1), m.group(2)),
+                    purl="pkg:github/STMicroelectronics/STM32Cube{}@v{}".format(m.group(1), ver),
                     evidence=[os.path.relpath(path, root).replace("\\", "/")]))
             continue
         if fname.lower().endswith(".ioc"):

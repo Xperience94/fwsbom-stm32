@@ -1,0 +1,19 @@
+{
+  "BSP Common": "7.0.0",
+  "BSP STM32H743I-EVAL": "3.3.3",
+  "BSP ampire640480": "1.0.3",
+  "BSP is42s32800g": "1.0.1",
+  "BSP lan8742": "1.0.4",
+  "BSP mfxstm32l152": "3.0.2",
+  "CMSIS-Core": "5.6",
+  "FreeRTOS-Kernel": "10.6.2",
+  "Mbed TLS": "2.16.2",
+  "STM32H7xx CMSIS Device": "1.10.8",
+  "STM32H7xx HAL Driver": "1.11.7",
+  "Utilities Fonts": "2.0.4",
+  "Utilities Lcd_Trace": "2.0.2",
+  "Utilities lcd": "2.0.3",
+  "libgcc": "",
+  "lwIP": "2.2.1",
+  "newlib": ""
+}
