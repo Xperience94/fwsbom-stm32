@@ -83,11 +83,16 @@ Composants typiques d'un projet STM32 : HAL, CMSIS-Core, CMSIS Device, BSP de la
 pilotes (`Drivers/BSP/Components`), `Utilities`, middlewares, newlib et libgcc, et le package
 `STM32Cube FW_xx` lui-même (avec son numéro de version corrective, par exemple `FW_H7 1.13.1`).
 
+Pour la HAL et CMSIS Device, la version vient des macros du code (`__STM32U0xx_HAL_VERSION_MAIN`…). Si
+les release notes du pilote annoncent une autre version, ce sont elles qui comptent : ST oublie parfois
+de mettre la macro à jour (HAL du STM32U0 1.3.0 restée à 1.0.0). Le champ `fwsbom:evidence` cite alors
+les deux fichiers.
+
 Middlewares reconnus dans les packages STM32Cube :
 
-| Packages « classiques » (F4, F7, G0, H7, L4…) | Packages Azure RTOS / Eclipse ThreadX (U5, H5, WBA…) |
-|---|---|
-| FreeRTOS, lwIP, Mbed TLS, FatFs, LibJPEG, bibliothèques USB Device et USB Host de ST | ThreadX, NetX Duo (et NX Secure), USBX, FileX, LevelX, bibliothèque USB-PD de ST (cœur et partie propre au composant) |
+| Packages « classiques » (F0 à F7, G0, G4, H7, L0 à L5…) | Packages Eclipse ThreadX / Azure RTOS (C0, U0, U3, U5, H5…) | Packages sans fil (WB, WBA, WB0, WL) |
+|---|---|---|
+| FreeRTOS, lwIP, Mbed TLS, FatFs, LibJPEG, bibliothèques USB Device, USB Host et USB-PD de ST | ThreadX, NetX Duo (et NX Secure), USBX, FileX, LevelX | `STM32_WPAN` (BLE, Thread, Zigbee), `STM32_BLE`, LoRaWAN, SubGHz_Phy |
 
 Une bibliothèque précompilée (`.a`) rangée dans le dossier d'un composant connu est comptée avec ce
 composant : par exemple l'archive `USBPDCORE_*.a` avec la bibliothèque USB-PD. Une archive hors de tout
@@ -118,5 +123,7 @@ composant connu apparaît sous son nom de fichier, avec `fwsbom:kind` = `prebuil
 - LTO : quand l'éditeur de liens fait de la LTO, la présence des composants est « inconnue » (`?`).
 - HAL, CMSIS, LibJPEG, LevelX et les bibliothèques USB et USB-PD de ST n'ont pas de CPE : pas de
   recherche de CVE automatique pour eux.
-- Testé sur de vrais builds de 6 familles (F4, F7, G0, H7, L4, U5) ; les autres familles, les projets
-  TrustZone et double cœur ne sont pas couverts par les tests (voir [tests.md](tests.md)).
+- Testé sur de vrais builds de 19 familles (C0, F0, F1, F2, F3, F4, F7, G0, G4, H5, H7, L0, L1, L4, L5,
+  U0, U3, U5, WB). H7RS, N6, WBA, WB0, WL et les MPU sont en cours ; G5 et V8 ne sont pas testables pour
+  l'instant ; les projets à deux images (TrustZone, FSBL + application) et double cœur ne sont pas
+  couverts (voir [tests.md](tests.md)).

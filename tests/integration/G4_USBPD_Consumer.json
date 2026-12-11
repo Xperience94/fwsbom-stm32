@@ -1,0 +1,10 @@
+{
+  "CMSIS-Core": "5.3",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32 USB-PD Core Library": "4.3.1",
+  "STM32 USB-PD Device Library": "5.3.1",
+  "STM32G4xx CMSIS Device": "1.2.6",
+  "STM32G4xx HAL Driver": "1.2.7",
+  "Utilities TRACER_EMB": "1.12.0",
+  "newlib": ""
+}

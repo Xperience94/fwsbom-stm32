@@ -98,6 +98,14 @@ def _mcuboot(text):
 _RELEASE_ENTRY = re.compile(r"\b[vV](\d+\.\d+\.\d+)\s*/\s*\d{1,2}[-\s]+[A-Za-z]+[-\s]+\d{4}")
 
 
+def _dated_release(notes_path):
+    """Newest dated entry ("V1.3.0 / 04-June-2025") of an ST Release_Notes.html, or None."""
+    if not os.path.isfile(notes_path):
+        return None
+    m = _RELEASE_ENTRY.search(re.sub(r"<[^>]+>|&nbsp;|&#160;", " ", _read(notes_path)))
+    return m.group(1) if m else None
+
+
 def _st_release_notes(text):
     # ST release notes list the newest version first, as "V2.11.6 / 23-May-2025" or, in newer notes,
     # "v1.2.2 / 21-Jan-2022". Toolchain versions follow ("IAR EWARM V8.32.3"): read a release entry first,
@@ -268,6 +276,27 @@ DETECTORS = [
     Detector("STM32 USB-PD Core Library", "STMicroelectronics", "usbpd_core.h", _unversioned,
              root_levels=2, license="SLA0044 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usbpd-core"),
+    # Wireless stacks of the STM32WB / WBA (STM32_WPAN: BLE, Thread, Zigbee, 802.15.4) and STM32WB0 (STM32_BLE)
+    # series. Large parts ship as prebuilt libraries inside the component folder.
+    Detector("STM32 WPAN", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="SLA0044 (see package)",
+             purl="pkg:github/STMicroelectronics/stm32-mw-wpan@v{v}", path_hint="/stm32_wpan/release_notes.html"),
+    Detector("STM32 WPAN", "STMicroelectronics", "stm32_wpan_common.h", _unversioned,
+             root_levels=1, license="SLA0044 (see package)", purl="pkg:github/STMicroelectronics/stm32-mw-wpan"),
+    Detector("STM32 BLE", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="SLA0044 (see package)",
+             purl="pkg:generic/stmicroelectronics/stm32-ble@{v}", path_hint="/stm32_ble/release_notes.html"),
+    Detector("STM32 BLE", "STMicroelectronics", "stm32_ble_common.h", _unversioned,
+             root_levels=1, license="SLA0044 (see package)", purl="pkg:generic/stmicroelectronics/stm32-ble"),
+    # STM32WL sub-GHz stacks, packaged by ST (LoRaWAN: Semtech LoRa Basics Modem since STM32CubeWL 1.5).
+    Detector("STM32 LoRaWAN", "STMicroelectronics / Semtech", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="See package",
+             purl="pkg:github/STMicroelectronics/stm32-mw-lorawan-lbm@v{v}",
+             path_hint="/third_party/lorawan/release_notes.html"),
+    Detector("STM32 SubGHz_Phy", "STMicroelectronics / Semtech", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="See package",
+             purl="pkg:github/STMicroelectronics/stm32-mw-subghz-phy@v{v}",
+             path_hint="/third_party/subghz_phy/release_notes.html"),
     # No CPE: not checked against the NVD dictionary, so the component is reported as "not checkable".
     Detector("LibJPEG", "Independent JPEG Group", "jversion.h", _libjpeg,
              root_levels=2, license="IJG", purl="pkg:generic/libjpeg@{v}"),
@@ -296,6 +325,7 @@ _DEVICE_FILE = re.compile(r"^stm32\w+xx\.h$", re.I)
 
 
 _ST_MODULE = re.compile(r"(?:^|/)(drivers/bsp/components|drivers/bsp|utilities)/([^/]+)/([^/]+)$")
+_ST_UTILITY_NESTED = re.compile(r"(?:^|/)utilities/[^/]+/[^/]+/release_notes\.html$")
 _PACKAGE_XML = re.compile(r'<PackDescription\s+Release="FW\.(\w+)\.(\d+\.\d+\.\d+)"')
 # Patch releases keep Release="FW.H7.1.13.0" and add Patch="FW.H7.1.13.1": the patch is the installed version.
 _PACKAGE_PATCH = re.compile(r'<PackDescription\b[^>]*\bPatch="FW\.\w+\.(\d+\.\d+\.\d+)"')
@@ -306,10 +336,15 @@ def _st_module(path, fname):
 
     CubeMX projects sometimes copy a board BSP without its release notes: the board header still carries
     __<BOARD>_BSP_VERSION_MAIN/SUB1/SUB2. Returns (kind label, directory name, version) or None."""
-    m = _ST_MODULE.search(path.replace("\\", "/").lower())
+    low = path.replace("\\", "/").lower()
+    m = _ST_MODULE.search(low)
     if not m:
-        return None
-    where, name = m.group(1), os.path.basename(os.path.dirname(path))
+        # One level deeper in Utilities: STM32CubeWB/WL ship Utilities/lpm/tiny_lpm/Release_Notes.html
+        if not _ST_UTILITY_NESTED.search(low):
+            return None
+        where, name = "utilities", os.path.basename(os.path.dirname(path))
+    else:
+        where, name = m.group(1), os.path.basename(os.path.dirname(path))
     if where == "drivers/bsp" and name.lower() == "components":
         return None
     label = "Utilities" if where == "utilities" else "BSP"
@@ -428,6 +463,15 @@ def detect(root: str) -> List[Component]:
                 name = "{} {}".format(family, d.name)
                 fam = family[5:-2].lower()
             comp_root = os.path.normpath(_up(path, d.root_levels))
+            evidence = [os.path.relpath(path, root).replace("\\", "/")]
+            if d in (_HAL, _CMSIS_DEVICE):
+                # ST sometimes forgets to bump the version macro (STM32U0 HAL 1.3.0 still says 1.0.0 in
+                # stm32u0xx_hal.c): the release notes of the driver are the published version.
+                notes = os.path.join(comp_root, "Release_Notes.html")
+                published = _dated_release(notes)
+                if published and published != version:
+                    version = published
+                    evidence.append(os.path.relpath(notes, root).replace("\\", "/"))
             key = (name, version, comp_root)
             if key in found:
                 continue
@@ -437,7 +481,7 @@ def detect(root: str) -> List[Component]:
                 purl=d.purl.format(v=version, fam=fam, repo="stm32{}xx".format(fam)),
                 st_modified=_st_modified(comp_root), header_only=d.header_only,
                 cpes=[c.format(v=version, vl=version.lower()) for c in d.cpe],
-                evidence=[os.path.relpath(path, root).replace("\\", "/")],
+                evidence=evidence,
             )
             break
     # A component nested inside another copy of itself (e.g. packaging mirrors) is one component.

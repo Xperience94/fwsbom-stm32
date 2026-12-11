@@ -1,0 +1,10 @@
+{
+  "BSP lan8742": "1.0.4",
+  "CMSIS-Core": "5.6",
+  "Eclipse ThreadX": "6.4.0",
+  "Eclipse ThreadX NetX Duo": "6.4.0",
+  "STM32H5xx CMSIS Device": "1.7.0",
+  "STM32H5xx HAL Driver": "1.7.0",
+  "libgcc": "",
+  "newlib": ""
+}

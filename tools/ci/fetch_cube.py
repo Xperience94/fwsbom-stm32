@@ -66,6 +66,10 @@ def main(argv):
             with open(os.path.join(dest, e["project"], f), encoding="utf-8", errors="replace") as fh:
                 text += fh.read()
     text = text.replace("\\", "/")
+    # Shared project folders outside the example (STM32CubeWBA: Projects/Common/WPAN/Interfaces)
+    shared = sorted(set(re.findall(r"(?:\.\./|PROJECT_LOC\}?/)(Projects/[\w.-]+/[\w.-]+)", text)) - set(apps))
+    if shared:
+        git("sparse-checkout", "add", *shared, cwd=dest)
     wanted = [p for p in submodules(dest)
               if any(a in p for a in ALWAYS) or re.search(re.escape(p) + r"(/|\"|<| |$)", text)]
     print("{}: {} of {} submodules".format(pkg_id, len(wanted), len(submodules(dest))), file=sys.stderr)

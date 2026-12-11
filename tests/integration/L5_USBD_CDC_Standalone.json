@@ -1,0 +1,9 @@
+{
+  "BSP STM32L5xx_Nucleo": "1.0.4",
+  "CMSIS-Core": "5.3",
+  "STM32 USB Device Library": "2.11.5",
+  "STM32L5xx CMSIS Device": "1.0.7",
+  "STM32L5xx HAL Driver": "1.0.7",
+  "libgcc": "",
+  "newlib": ""
+}

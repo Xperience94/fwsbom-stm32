@@ -1,0 +1,8 @@
+{
+  "BSP STM32303C_EVAL": "2.1.5",
+  "CMSIS-Core": "5.1",
+  "FatFs": "R0.11",
+  "STM32F3xx CMSIS Device": "2.3.9",
+  "STM32F3xx HAL Driver": "1.5.9",
+  "newlib": ""
+}

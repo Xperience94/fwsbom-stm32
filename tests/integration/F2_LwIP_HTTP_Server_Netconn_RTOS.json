@@ -1,0 +1,10 @@
+{
+  "BSP STM32F2xx_Nucleo_144": "1.0.3",
+  "CMSIS-Core": "5.1",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32F2xx CMSIS Device": "2.2.6",
+  "STM32F2xx HAL Driver": "1.2.9",
+  "libgcc": "",
+  "lwIP": "2.0.3",
+  "newlib": ""
+}

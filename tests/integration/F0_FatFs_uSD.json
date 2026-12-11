@@ -1,0 +1,9 @@
+{
+  "BSP STM32072B_EVAL": "2.1.9",
+  "CMSIS-Core": "5.1",
+  "FatFs": "R0.11",
+  "STM32F0xx CMSIS Device": "2.3.8",
+  "STM32F0xx HAL Driver": "1.7.9",
+  "libgcc": "",
+  "newlib": ""
+}

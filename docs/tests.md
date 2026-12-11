@@ -4,8 +4,8 @@ fwsbom-stm32 est testé à deux niveaux :
 
 | Niveau | Où | Ce qu'il vérifie | Durée |
 |---|---|---|---|
-| Tests unitaires (31) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
-| Tests d'intégration (15 exemples × 9 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple |
+| Tests unitaires (35) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
+| Tests d'intégration (28 exemples × 9 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
 
 Les tests unitaires ne peuvent pas voir qu'un composant est oublié dans un vrai projet : leurs arborescences
 sont inventées. Les tests d'intégration, si.
@@ -18,10 +18,7 @@ Pour chaque exemple officiel de ST, la suite :
 
 1. **récupère le package STM32Cube** de la famille, figé sur une version, en ne téléchargeant que ce qui
    sert à l'exemple (`tools/ci/fetch_cube.py`) ;
-2. **compile le projet** avec arm-none-eabi-gcc comme le ferait l'IDE (`tools/ci/build_cubeide.py`). Le
-   constructeur lit le `.project` et le `.cproject` : sources, chemins d'include, defines, bibliothèques,
-   et le MCU, d'où il déduit le cœur (`-mcpu`), le FPU et l'ABI flottante. Il accepte les projets
-   STM32CubeIDE et les anciens projets System Workbench (SW4STM32) ;
+2. **compile le projet** avec arm-none-eabi-gcc, comme l'IDE (`tools/ci/build_cubeide.py`, voir plus bas) ;
 3. **génère le SBOM** avec fwsbom, en ligne de commande, comme un utilisateur ;
 4. **le compare à deux sources indépendantes de fwsbom** :
    - les **infos DWARF** du `.elf` (`arm-none-eabi-nm -l`) : de quel fichier source vient chaque octet
@@ -30,33 +27,76 @@ Pour chaque exemple officiel de ST, la suite :
 
 Si fwsbom oublie un composant, en invente un, ou se trompe de version, un test échoue.
 
+### Familles couvertes
+
+**19 familles STM32 testées** sur de vrais builds, avec 6 cœurs différents :
+
+| Catégorie ST | Familles testées | Cœurs |
+|---|---|---|
+| Usage général | C0, F0, F1, F3, G0, G4 | Cortex-M0, M0+, M3, M4F |
+| Ultra-basse consommation | L0, L1, L4, L5, U0, U3, U5 | Cortex-M0+, M3, M4F, M33 |
+| Haute performance | F2, F4, F7, H5, H7 | Cortex-M3, M4F, M7, M33 |
+| Sans fil | WB | Cortex-M4F (+ coprocesseur radio M0+) |
+
+8 autres familles ont un exemple déclaré mais **en cours** : il ne tourne pas encore en CI, et la raison
+est écrite dans `examples.json` (tableau plus bas) : H7RS, N6, WBA, WB0, WL, et les cœurs Cortex-M / A des
+MPU MP1, MP13, MP2.
+
+Pas testables, faute de paquet public exploitable :
+
+| Famille | Pourquoi |
+|---|---|
+| STM32G5 | Le dépôt STM32CubeG5 (2.0.0) est de la nouvelle génération « STM32Cube 2 » : projets CMake, arborescence `arch/`, `stm32g5xx_drivers/`, `middleware/`. Ni fwsbom ni le constructeur ne gèrent encore cette organisation. |
+| STM32V8 | Aucun package STM32Cube public : pas de pilotes, pas d'en-têtes, pas de script de liens à compiler ou à analyser. On ne peut pas fabriquer un projet sans les fichiers du fabricant. |
+| STM32MP1 / MP2 (Linux) | La partie Cortex-A tourne sous Linux (OpenSTLinux) : son SBOM se fait avec les outils Yocto, pas avec fwsbom. Seuls les firmwares des cœurs Cortex-M sont concernés (en cours, voir plus bas). |
+
 ### Les exemples
 
-15 exemples, 6 familles, 4 cœurs différents. La liste est dans
-[`tests/integration/examples.json`](../tests/integration/examples.json), avec le dépôt et la version de
-chaque package.
+La liste est dans [`tests/integration/examples.json`](../tests/integration/examples.json), avec le dépôt
+GitHub et la version de chaque package. « Code fournisseur placé » : octets de code ST et tiers présents
+dans le binaire ; dans les 28 exemples, **100 %** de ces octets sont couverts par le SBOM.
 
-| Exemple | Package | Cœur | Code fournisseur placé | Composants principaux |
+| Exemple | Package | Cœur | Code fournisseur placé | Composants principaux (hors HAL, CMSIS, newlib) |
 |---|---|---|---|---|
-| `F4_SSL_Server` | STM32CubeF4 1.29.0 | Cortex-M4F | 215 ko, 277 fichiers | Mbed TLS 2.16.2, lwIP 2.1.2, FreeRTOS 10.3.1, LCD |
-| `F4_LwIP_HTTP_Server_Socket_RTOS` | STM32CubeF4 1.29.0 | Cortex-M4F | 143 ko, 201 fichiers | lwIP 2.1.2, FreeRTOS 10.3.1, PHY dp83848 |
-| `F4_USBH_DynamicSwitch` | STM32CubeF4 1.29.0 | Cortex-M4F | 70 ko, 109 fichiers | USB Host 3.5.5, FatFs R0.12c |
-| `F4_LibJPEG_Decoding` | STM32CubeF4 1.29.0 | Cortex-M4F | 64 ko, 112 fichiers | LibJPEG 8d, FatFs R0.12c |
-| `F4_FatFs_USBDisk_MultipleAccess_RTOS` | STM32CubeF4 1.29.0 | Cortex-M4F | 46 ko, 93 fichiers | FatFs, FreeRTOS, USB Host |
-| `F4_FatFs_USBDisk` | STM32CubeF4 1.29.0 | Cortex-M4F | 24 ko, 67 fichiers | FatFs, USB Host |
-| `F4_HID_Standalone` | STM32CubeF4 1.29.0 | Cortex-M4F | 16 ko, 53 fichiers | USB Device 2.11.6 |
-| `F7_LwIP_HTTP_Server_Socket_RTOS` | STM32CubeF7 1.18.0 | Cortex-M7 | 133 ko, 205 fichiers | lwIP 2.1.2, FreeRTOS 10.2.0 (projet SW4STM32) |
-| `G0_FatFs_MultiAccess_RTOS` | STM32CubeG0 1.6.3 | Cortex-M0+ (sans FPU) | 37 ko, 73 fichiers | FatFs R0.12c, FreeRTOS 10.3.1 |
-| `H7_SSL_Server` | STM32CubeH7 1.13.1 | Cortex-M7 | 305 ko, 343 fichiers | Mbed TLS 2.16.2, lwIP 2.2.1, FreeRTOS 10.6.2 |
-| `H7_LibJPEG_Decoding` | STM32CubeH7 1.13.1 | Cortex-M7 | 72 ko, 148 fichiers | LibJPEG 8d, FatFs R0.12c |
-| `L4_FatFs_uSD_DMA_RTOS` | STM32CubeL4 1.18.2 | Cortex-M4F | 38 ko, 82 fichiers | FatFs R0.12c, FreeRTOS 10.3.1 |
-| `L4_USBD_MSC_Standalone` | STM32CubeL4 1.18.2 | Cortex-M4F | 26 ko, 76 fichiers | USB Device 2.11.5 |
-| `U5_Nx_MQTT_Client` | STM32CubeU5 1.9.0 | Cortex-M33 | 140 ko, 508 fichiers | ThreadX 6.4.0, NetX Duo 6.4.0, Wi-Fi mx_wifi |
-| `U5_Ux_Device_HID_CDC_ACM` | STM32CubeU5 1.9.0 | Cortex-M33 | 60 ko, 271 fichiers | ThreadX, USBX 6.4.0, USB-PD (bibliothèque précompilée) |
+| `C0_Tx_Thread_MsgQueue` | STM32CubeC0 1.4.1 | Cortex-M0+ | 7,2 ko, 71 fichiers | Eclipse ThreadX 6.4.0 |
+| `F0_FatFs_uSD` | STM32CubeF0 1.12.0 | Cortex-M0 | 14,7 ko, 44 fichiers | BSP STM32072B_EVAL 2.1.9, FatFs R0.11 |
+| `F1_LwIP_TCP_Echo_Server` | STM32CubeF1 1.8.7 | Cortex-M3 | 90,1 ko, 140 fichiers | BSP Common 4.0.1, BSP STM3210C_EVAL 6.1.1, BSP ili9320 1.2.2, BSP ili9325 1.2.3, BSP stmpe811 2.0.0, Utilities Fonts 1.0.3, Utilities Log 1.0.4, lwIP 2.0.3 |
+| `F2_LwIP_HTTP_Server_Netconn_RTOS` | STM32CubeF2 1.9.6 | Cortex-M3 | 97,4 ko, 183 fichiers | BSP STM32F2xx_Nucleo_144 1.0.3, FreeRTOS-Kernel 10.3.1, lwIP 2.0.3 |
+| `F3_FatFs_uSD` | STM32CubeF3 1.12.0 | Cortex-M4F | 13,6 ko, 45 fichiers | BSP STM32303C_EVAL 2.1.5, FatFs R0.11 |
+| `F4_FatFs_USBDisk` | STM32CubeF4 1.29.0 | Cortex-M4F | 23,5 ko, 67 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP stmpe1600 1.1.2, FatFs R0.12c, STM32 USB Host Library 3.5.5 |
+| `F4_FatFs_USBDisk_MultipleAccess_RTOS` | STM32CubeF4 1.29.0 | Cortex-M4F | 45,8 ko, 93 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP stmpe1600 1.1.2, FatFs R0.12c, FreeRTOS-Kernel 10.3.1, STM32 USB Host Library 3.5.5 |
+| `F4_HID_Standalone` | STM32CubeF4 1.29.0 | Cortex-M4F | 15,9 ko, 53 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP stmpe1600 1.1.2, STM32 USB Device Library 2.11.6 |
+| `F4_LibJPEG_Decoding` | STM32CubeF4 1.29.0 | Cortex-M4F | 63,9 ko, 112 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP ampire480272 1.0.4, BSP ampire640480 1.0.4, BSP stmpe1600 1.1.2, BSP stmpe811 2.0.3, FatFs R0.12c, LibJPEG 8d, Utilities Fonts 1.0.3 |
+| `F4_LwIP_HTTP_Server_Socket_RTOS` | STM32CubeF4 1.29.0 | Cortex-M4F | 142,9 ko, 201 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP ampire480272 1.0.4, BSP ampire640480 1.0.4, BSP dp83848 1.0.2, BSP stmpe811 2.0.3, FreeRTOS-Kernel 10.3.1, Utilities Fonts 1.0.3, Utilities Log 1.0.4, lwIP 2.1.2 |
+| `F4_SSL_Server` | STM32CubeF4 1.29.0 | Cortex-M4F | 215,2 ko, 277 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP ampire480272 1.0.4, BSP ampire640480 1.0.4, BSP stmpe811 2.0.3, FreeRTOS-Kernel 10.3.1, Mbed TLS 2.16.2, Utilities Fonts 1.0.3, Utilities Log 1.0.4, lwIP 2.1.2 |
+| `F4_USBH_DynamicSwitch` | STM32CubeF4 1.29.0 | Cortex-M4F | 70,4 ko, 109 fichiers | BSP Common 4.0.1, BSP STM324x9I_EVAL 3.0.4, BSP ampire480272 1.0.4, BSP ampire640480 1.0.4, BSP stmpe1600 1.1.2, BSP stmpe811 2.0.3, FatFs R0.12c, STM32 USB Host Library 3.5.5, Utilities Fonts 1.0.3, Utilities Log 1.0.4 |
+| `F7_LwIP_HTTP_Server_Socket_RTOS` | STM32CubeF7 1.18.0 | Cortex-M7 (FPU double) | 132,7 ko, 205 fichiers | BSP Common 4.0.1, BSP STM32F769I_EVAL 2.1.2, BSP dp83848 1.0.2, BSP otm8009a 1.0.7, FreeRTOS-Kernel 10.2.0, Utilities Fonts 1.0.0, Utilities Log 1.0.1, lwIP 2.1.2 |
+| `G0_FatFs_MultiAccess_RTOS` | STM32CubeG0 1.6.3 | Cortex-M0+ (sans FPU) | 37,2 ko, 73 fichiers | BSP STM32G0C1E-EV 1.0.2, FatFs R0.12c, FreeRTOS-Kernel 10.3.1 |
+| `G4_USBPD_Consumer` | STM32CubeG4 1.6.3 | Cortex-M4F | 25,6 ko, 95 fichiers | FreeRTOS-Kernel 10.3.1, STM32 USB-PD Core Library 4.3.1, STM32 USB-PD Device Library 5.3.1, Utilities TRACER_EMB 1.12.0 |
+| `H5_Nx_SNTP_Client` | STM32CubeH5 1.7.0 | Cortex-M33 | 68,4 ko, 291 fichiers | BSP lan8742 1.0.4, Eclipse ThreadX 6.4.0, Eclipse ThreadX NetX Duo 6.4.0 |
+| `H7_LibJPEG_Decoding` | STM32CubeH7 1.13.1 | Cortex-M7 (FPU double) | 71,8 ko, 148 fichiers | BSP Common 7.0.0, BSP STM32H743I-EVAL 3.3.3, BSP ampire640480 1.0.3, BSP exc7200 2.0.1, BSP is42s32800g 1.0.1, BSP mfxstm32l152 3.0.2, BSP ts3510 2.0.0, FatFs R0.12c, LibJPEG 8d, Utilities Fonts 2.0.4, Utilities lcd 2.0.3 |
+| `H7_SSL_Server` | STM32CubeH7 1.13.1 | Cortex-M7 (FPU double) | 305,4 ko, 343 fichiers | BSP Common 7.0.0, BSP STM32H743I-EVAL 3.3.3, BSP ampire640480 1.0.3, BSP is42s32800g 1.0.1, BSP lan8742 1.0.4, BSP mfxstm32l152 3.0.2, FreeRTOS-Kernel 10.6.2, Mbed TLS 2.16.2, Utilities Fonts 2.0.4, Utilities Lcd_Trace 2.0.2, Utilities lcd 2.0.3, lwIP 2.2.1 |
+| `L0_FreeRTOS_Queues` | STM32CubeL0 1.12.4 | Cortex-M0+ | 10,4 ko, 49 fichiers | BSP STM32L0538-Discovery 1.3.0, FreeRTOS-Kernel 10.2.0 |
+| `L1_USBD_DFU_Standalone` | STM32CubeL1 1.10.6 | Cortex-M3 | 12,1 ko, 49 fichiers | BSP STM32L1xx_Nucleo 1.1.4, STM32 USB Device Library 2.5.2 |
+| `L4_FatFs_uSD_DMA_RTOS` | STM32CubeL4 1.18.2 | Cortex-M4F | 38,2 ko, 82 fichiers | BSP Common 5.1.2, BSP STM32L476G_EVAL 2.1.8, BSP stmpe1600 1.1.1, BSP stmpe811 2.0.3, FatFs R0.12c, FreeRTOS-Kernel 10.3.1 |
+| `L4_USBD_MSC_Standalone` | STM32CubeL4 1.18.2 | Cortex-M4F | 26,4 ko, 76 fichiers | BSP Common 5.1.2, BSP STM32L476G_EVAL 2.1.8, BSP stmpe1600 1.1.1, BSP stmpe811 2.0.3, STM32 USB Device Library 2.11.5 |
+| `L5_USBD_CDC_Standalone` | STM32CubeL5 1.6.0 | Cortex-M33 | 21,5 ko, 60 fichiers | BSP STM32L5xx_Nucleo 1.0.4, STM32 USB Device Library 2.11.5 |
+| `U0_Fx_SRAM_File_Edit` | STM32CubeU0 1.3.0 | Cortex-M0+ | 24,4 ko, 81 fichiers | Eclipse ThreadX FileX 6.4.0 |
+| `U3_Ux_Device_CDC_ACM` | STM32CubeU3 1.5.0 | Cortex-M33 | 33,5 ko, 184 fichiers | Eclipse ThreadX 6.4.0, Eclipse ThreadX USBX 6.4.0 |
+| `U5_Nx_MQTT_Client` | STM32CubeU5 1.9.0 | Cortex-M33 | 140,2 ko, 508 fichiers | BSP mx_wifi 2.3.5, Eclipse ThreadX 6.4.0, Eclipse ThreadX NetX Duo 6.4.0 |
+| `U5_Ux_Device_HID_CDC_ACM` | STM32CubeU5 1.9.0 | Cortex-M33 | 60,1 ko, 271 fichiers | BSP B-U585I-IOT02A 1.4.2, BSP tcpp0203 1.2.2, Eclipse ThreadX 6.4.0, Eclipse ThreadX USBX 6.4.0, STM32 USB-PD Core Library 4.3.3, STM32 USB-PD Device Library 3.3.2 |
+| `WB_BLE_HeartRate` | STM32CubeWB 1.25.0 | Cortex-M4F (+ M0+ radio) | 14,2 ko, 134 fichiers | BSP P-NUCLEO-WB55.Nucleo 1.0.8, STM32 WPAN 1.25.0, Utilities sequencer 1.12.1, Utilities tiny_lpm 1.4.2 |
 
-Tous contiennent aussi la HAL, CMSIS-Core, CMSIS Device et le BSP de la carte de leur famille, plus newlib
-(et libgcc quand elle est utilisée). Dans les 15 exemples, **100 % des octets de code fournisseur** du
-binaire sont couverts par le SBOM. La liste exacte attendue est dans `tests/integration/<exemple>.json`.
+| Exemple en cours | Package | Raison |
+|---|---|---|
+| `H7RS_LwIP_HTTP_Server_Netconn_RTOS` | STM32CubeH7RS 1.3.0 | compile, mais le contrôle signale BSP Common déclaré présent sans code livré : à analyser |
+| `MP13_FreeRTOS_Semaphore` | STM32CubeMP13 1.2.0 | Cortex-A7 : le constructeur ne transmet pas encore les options FPU/NEON |
+| `MP1_OpenAMP_FreeRTOS_echo` | STM32CubeMP1 1.7.0 | compile ; OpenAMP / libmetal pas encore détectés |
+| `MP2_FreeRTOS_ThreadCreation` | STM32CubeMP2 1.4.0 | le constructeur ne résout pas encore les chemins PARENT_LOC de ce projet |
+| `N6_Nx_PTP_Client` | STM32CubeN6 1.4.1 | projet FSBL sécurisé : l'édition de liens échoue encore |
+| `WB0_BLE_Beacon` | STM32CubeWB0 1.5.0 | la cryptolib de STM32_BLE redéfinit uint32_t avec cette chaîne de compilation |
+| `WBA_BLE_HeartRate` | STM32CubeWBA 1.11.0 | compile, mais le contrôle signale BSP Common déclaré présent sans code livré : à analyser |
+| `WL_LoRaWAN_End_Node_LBM` | STM32CubeWL 1.6.0 | compile ; 75 ko de la pile LoRaWAN pas encore attribués à un composant |
 
 ### Les tests, pour chaque exemple
 
@@ -74,13 +114,36 @@ binaire sont couverts par le SBOM. La liste exacte attendue est dans `tests/inte
 
 ### Bugs trouvés par cette suite
 
+Chacun a été corrigé dans fwsbom et a reçu son test unitaire.
+
 | Trouvé sur | Problème | Corrigé dans |
 |---|---|---|
-| F4 (chemin relatif) | Avec `fwsbom cubef4 ...`, les composants faits d'en-têtes ou inclus (CMSIS, BSP Common, Fonts) disparaissaient du SBOM | 0.4.0+stm32.3 |
+| F4 | Avec un chemin relatif (`fwsbom cubef4 ...`), les composants faits d'en-têtes ou inclus (CMSIS, BSP Common, Fonts) disparaissaient du SBOM | 0.4.0+stm32.3 |
 | H7, L4, G0 | Version du package fausse sur les versions correctives : `Patch="FW.H7.1.13.1"` était ignoré, le SBOM disait 1.13.0 | 0.4.0+stm32.4 |
 | U5 | Release notes récentes en minuscule (`v1.2.2 / 21-Jan-2022`) : la version du compilateur IAR (`V8.32.3`) était lue à la place | 0.4.0+stm32.4 |
 | U5 | Eclipse ThreadX USBX non détecté (8 ko non attribués) ; FileX et LevelX ajoutés au passage | 0.4.0+stm32.4 |
-| U5 | Bibliothèque USB-PD de ST absente ; son archive précompilée `USBPDCORE_*.a` apparaissait comme un fichier anonyme | 0.4.0+stm32.4 |
+| U5, G4 | Bibliothèque USB-PD de ST absente ; son archive précompilée `USBPDCORE_*.a` apparaissait comme un fichier anonyme | 0.4.0+stm32.4 |
+| WB | Pile sans fil `STM32_WPAN` non détectée (5 ko) ; `STM32_BLE` (WB0) ajoutée | 0.4.0+stm32.5 |
+| WB | `Utilities/lpm/tiny_lpm` et `Utilities/sequencer` (un niveau plus bas que les autres `Utilities`) non détectés | 0.4.0+stm32.5 |
+| WL | Piles LoRaWAN et SubGHz_Phy de ST non détectées | 0.4.0+stm32.5 |
+| U0 | ST n'a pas mis à jour la macro de version de la HAL (1.0.0) ni de CMSIS Device (1.2.0) dans le package 1.3.0 : fwsbom recopiait ces versions périmées. Les release notes du pilote font maintenant foi, et le SBOM cite les deux sources | 0.4.0+stm32.5 |
+
+### Le constructeur (`tools/ci/build_cubeide.py`)
+
+Il compile un projet sans l'IDE, comme sa configuration Release :
+
+- formats : **STM32CubeIDE** et **System Workbench / SW4STM32** (F0, F1, F2, F3, F7, L0, L1) ;
+- cœur, FPU et ABI flottante lus dans le `.cproject` (MCU, `fpu`, `floatabi`) : Cortex-M0, M0+, M3, M4,
+  M7, M33, M55 ; option `-mcmse` des projets TrustZone sécurisés ;
+- sources : fichiers liés, **dossiers liés** avec les exclusions du `.cproject`, fichiers du projet ;
+  chemins Eclipse `PARENT-n-PROJECT_LOC`, `${PARENT-n-PROJECT_LOC}`, `PARENT_LOC` et variables du projet ;
+- fichiers `.s` passés au préprocesseur, comme CubeIDE ;
+- script de liens lu dans le `.cproject` ; bibliothèques précompilées liées en groupe (elles peuvent
+  dépendre l'une de l'autre, comme la pile BLE et la couche liaison du WBA) ; `nosys.specs` en repli pour
+  les projets sans `syscalls.c`.
+
+Non pris en charge : projets à deux images (TrustZone sécurisé + non sécurisé, FSBL + application) et
+projets double cœur, sauf à compiler une seule des deux parties.
 
 ### Lancer la suite en local
 
@@ -94,11 +157,12 @@ FWSBOM_EXAMPLES=F4_SSL_Server python3 -m unittest -v tests/integration/test_stm3
 ```
 
 Un exemple dont le package n'a pas été récupéré est ignoré (`skipped`), sans échec ; sans compilateur ARM,
-toute la suite l'est. `fetch_cube.py` accepte plusieurs exemples d'un même package.
+toute la suite l'est. `fetch_cube.py` accepte plusieurs exemples d'un même package. Un exemple « en
+cours » ne tourne que si on le nomme dans `FWSBOM_EXAMPLES`.
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `FWSBOM_EXAMPLES` | Exemples à lancer, séparés par des virgules | tous |
+| `FWSBOM_EXAMPLES` | Exemples à lancer, séparés par des virgules | tous, sauf ceux « en cours » |
 | `FWSBOM_CUBE` | Dossier qui contient les packages (`cube/F4`, `cube/H7`…) | `cube` |
 | `FWSBOM_BUILD` | Dossier des compilations (réutilisées d'un lancement à l'autre) | `build-integration` |
 | `FWSBOM_UPDATE=1` | Réécrire les fichiers de référence à partir de ce lancement | non |
@@ -108,9 +172,9 @@ Pour recompiler, supprimer `build-integration/<exemple>/`.
 ### Dans la CI GitHub
 
 Dans [`.github/workflows/test.yml`](../.github/workflows/test.yml), le job `examples` lit
-`tests/integration/examples.json` et en fait la matrice du job `stm32-integration` : un job par exemple,
-en parallèle (`stm32 F4_SSL_Server`, `stm32 H7_SSL_Server`…). Chaque package récupéré est mis en cache.
-Pour chaque exemple, la page du run propose en téléchargement (« Artifacts ») le SBOM CycloneDX, le
+`tests/integration/examples.json` et en fait la matrice du job `stm32-integration` : un job par exemple
+actif, en parallèle (`stm32 F4_SSL_Server`, `stm32 H7_SSL_Server`…). Chaque package récupéré est mis en
+cache. Pour chaque exemple, la page du run propose en téléchargement (« Artifacts ») le SBOM CycloneDX, le
 fichier `.map` et, pour un nouvel exemple, la référence générée.
 
 Le journal affiche une ligne de bilan par mode :
@@ -126,15 +190,14 @@ composant du SBOM.
 
 1. Ajouter une entrée dans `tests/integration/examples.json` : nom, package, chemin du dossier qui
    contient `.project` et `.cproject`. Pour une nouvelle famille, ajouter aussi le package (dépôt GitHub de
-   ST, tag, nom et version attendus). Le workflow n'a pas à être modifié.
+   ST, tag, nom et version attendus, cœur). Le workflow n'a pas à être modifié.
 2. Pousser. Le test `test_expected_file_is_committed` échoue et la référence générée (`<exemple>.json`)
    est jointe au run.
 3. **Relire** cette référence : chaque version doit correspondre aux release notes ou aux en-têtes du
    composant. Puis la copier dans `tests/integration/` et pousser à nouveau.
 
-`build_cubeide.py` ne gère que les projets STM32CubeIDE et SW4STM32 compilables par arm-none-eabi-gcc,
-pour un seul cœur. Les projets TrustZone (deux projets sécurisé et non sécurisé) et double cœur (H7x5/x7,
-WL, MP1) ne sont pas encore pris en charge.
+Si l'exemple ne passe pas encore, ajouter `"pending": "raison"` à son entrée : il reste documenté sans
+bloquer la CI.
 
 ### Quand une référence change
 
@@ -151,14 +214,15 @@ python -m unittest discover -s tests -v
 - `tests/test_scan.py` : recherche de CVE dans le NVD, avec des réponses simulées ;
 - `tests/test_stm32.py` : règles propres au fork, chacune reproduisant un cas vu sur de vraies sources ST
   ou un vrai `.map` (lignes `LOAD`, `md5.c` en double, polices incluses par `#include`, CMSIS en en-têtes,
-  LTO, chemin relatif, version corrective du package, release notes en minuscule, USBX/FileX/LevelX,
-  archive USB-PD…).
+  LTO, chemin relatif, version corrective du package, release notes en minuscule, macro de version
+  périmée, USBX/FileX/LevelX, USB-PD, WPAN/BLE, LoRaWAN, `Utilities` imbriqués…).
 
 Ils tournent dans la CI sur Linux et Windows, avec Python 3.10 et 3.13.
 
 ## Ce que la suite ne couvre pas
 
-- Familles F0, F1, F2, F3, G4, L0, L1, L5, WB, WL, H5, C0, U0, N6 ; projets TrustZone et double cœur.
+- Les 8 exemples « en cours » ci-dessus, STM32G5 et STM32V8.
+- Projets à deux images (TrustZone, FSBL + application) et double cœur.
 - Projets CubeMX d'utilisateur (seulement les exemples de ST).
 - `.map` GNU ld uniquement ; la LTO n'est testée qu'avec un `.map` simulé.
 - `--scan` n'est testé qu'avec des réponses NVD simulées.

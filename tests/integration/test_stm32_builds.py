@@ -41,7 +41,9 @@ with open(os.path.join(HERE, "examples.json"), encoding="utf-8") as _fh:
 CUBE = os.path.abspath(os.environ.get("FWSBOM_CUBE", os.path.join(REPO, "cube")))
 BUILD = os.path.abspath(os.environ.get("FWSBOM_BUILD", os.path.join(REPO, "build-integration")))
 UPDATE = os.environ.get("FWSBOM_UPDATE") == "1"
-SELECTED = [e for e in os.environ.get("FWSBOM_EXAMPLES", "").split(",") if e] or list(CONFIG["examples"])
+# Examples marked "pending" in examples.json (not working yet, reason given there) only run when named.
+SELECTED = [e for e in os.environ.get("FWSBOM_EXAMPLES", "").split(",") if e] or [
+    n for n, e in CONFIG["examples"].items() if "pending" not in e]
 TOOLCHAIN = check_sbom.TOOLCHAIN_VERSIONED
 
 NO_GCC = None if shutil.which("arm-none-eabi-gcc") else "arm-none-eabi-gcc not on PATH"

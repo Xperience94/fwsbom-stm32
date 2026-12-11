@@ -183,6 +183,39 @@ class DetectTest(Tree):
         self.put("Utilities/Log/Release_Notes.html", "<b>V1.0.4</b>&nbsp;/&nbsp;07-April-2023")
         self.assertEqual(self.versions(), {"BSP tcpp0203": "1.2.2", "Utilities Log": "1.0.4"})
 
+    def test_stale_hal_version_macro(self):
+        # STM32CubeU0 1.3.0: stm32u0xx_hal.c still defines 1.0.0, the driver's release notes say V1.3.0.
+        hal = "Drivers/STM32U0xx_HAL_Driver/"
+        self.put(hal + "Src/stm32u0xx_hal.c", "".join("#define __STM32U0xx_HAL_VERSION_{} (0x{:02X}UL)\n".format(p, n)
+                                                      for p, n in (("MAIN", 1), ("SUB1", 0), ("SUB2", 0), ("RC", 0))))
+        self.put(hal + "Release_Notes.html", "<b>V1.3.0 / 04-June-2025</b> ... V1.2.0 / 30-October-2024")
+        comp = {c.name: c for c in detectors.detect(self.root)}["STM32U0xx HAL Driver"]
+        self.assertEqual(comp.version, "1.3.0")
+        self.assertEqual(comp.evidence, [hal + "Src/stm32u0xx_hal.c", hal + "Release_Notes.html"])
+
+    def test_stm32wl_subghz_stacks(self):
+        # STM32CubeWL LoRaWAN_End_Node_LBM: 78 kB of LoRaWAN / SubGHz_Phy code belonged to no component.
+        self.put("Middlewares/Third_Party/LoRaWAN/Release_Notes.html", "<b>V1.1.0 / 05-May-2026</b>")
+        self.put("Middlewares/Third_Party/LoRaWAN/smtc_modem_core/lorawan_api/lorawan_api.c")
+        self.put("Middlewares/Third_Party/SubGHz_Phy/Release_Notes.html", "<b>V1.5.0 / 05-May-2026</b>")
+        self.assertEqual(self.versions(), {"STM32 LoRaWAN": "1.1.0", "STM32 SubGHz_Phy": "1.5.0"})
+
+    def test_nested_utility(self):
+        # STM32CubeWB: Utilities/lpm/tiny_lpm (136 bytes in BLE_HeartRate) was not covered by any component.
+        self.put("Utilities/lpm/tiny_lpm/Release_Notes.html", "<b>V1.4.1 / 21-Jun-2024</b>")
+        self.put("Utilities/lpm/tiny_lpm/stm32_lpm.c")
+        self.put("Utilities/sequencer/Release_Notes.html", "V1.6.1 / 05-Feb-2024")
+        self.assertEqual(self.versions(), {"Utilities tiny_lpm": "1.4.1", "Utilities sequencer": "1.6.1"})
+
+    def test_wireless_stacks(self):
+        # STM32WB/WBA: Middlewares/ST/STM32_WPAN (BLE stack partly prebuilt); STM32WB0: Middlewares/ST/STM32_BLE.
+        self.put("Middlewares/ST/STM32_WPAN/Release_Notes.html", "<b>V1.25.0 / 23-Oct-2026</b> IAR V9.20.1")
+        self.put("Middlewares/ST/STM32_WPAN/stm32_wpan_common.h")
+        self.put("Middlewares/ST/STM32_WPAN/ble/core/Release_Notes.html", "V9.9.9 / 01-Jan-2020")
+        self.put("Middlewares/ST/STM32_BLE/Release_Notes.html", "v2.1.0 / 14-May-2026")
+        self.put("Middlewares/ST/STM32_BLE/stm32_ble_common.h")
+        self.assertEqual(self.versions(), {"STM32 WPAN": "1.25.0", "STM32 BLE": "2.1.0"})
+
     def test_threadx_usbx_filex_levelx(self):
         # STM32CubeU5 Middlewares/ST: USBX was missing from the SBOM of the Ux_Device_* examples.
         for mod, path in (("USBX", "usbx/common/core/inc/ux_api.h"), ("FILEX", "filex/common/inc/fx_api.h"),

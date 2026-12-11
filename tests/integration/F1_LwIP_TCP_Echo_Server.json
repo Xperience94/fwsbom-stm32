@@ -1,0 +1,15 @@
+{
+  "BSP Common": "4.0.1",
+  "BSP STM3210C_EVAL": "6.1.1",
+  "BSP ili9320": "1.2.2",
+  "BSP ili9325": "1.2.3",
+  "BSP stmpe811": "2.0.0",
+  "CMSIS-Core": "5.1",
+  "STM32F1xx CMSIS Device": "4.3.5",
+  "STM32F1xx HAL Driver": "1.1.10",
+  "Utilities Fonts": "1.0.3",
+  "Utilities Log": "1.0.4",
+  "libgcc": "",
+  "lwIP": "2.0.3",
+  "newlib": ""
+}

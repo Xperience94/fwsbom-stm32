@@ -1,0 +1,8 @@
+{
+  "CMSIS-Core": "5.6",
+  "Eclipse ThreadX": "6.4.0",
+  "STM32C0xx CMSIS Device": "1.4.1",
+  "STM32C0xx HAL Driver": "1.4.1",
+  "libgcc": "",
+  "newlib": ""
+}

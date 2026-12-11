@@ -62,7 +62,8 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import json
           ex = json.load(open("tests/integration/examples.json"))["examples"]
-          print("matrix=" + json.dumps({"include": [{"example": n, "package": e["package"]} for n, e in ex.items()]}))
+          print("matrix=" + json.dumps({"include": [{"example": n, "package": e["package"]} for n, e in ex.items()
+                                                    if "pending" not in e]}))
           PY
 
   stm32-integration:

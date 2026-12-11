@@ -65,6 +65,7 @@ disent d'où vient la version et combien d'octets il occupe dans le binaire.
 | RTOS | FreeRTOS, Eclipse ThreadX (Azure RTOS) |
 | Réseau / sécurité | lwIP, FreeRTOS-Plus-TCP, NetX Duo, coreMQTT, Mbed TLS 2/3/4, wolfSSL |
 | USB | Bibliothèques USB Device, USB Host et USB-PD de ST, Eclipse ThreadX USBX, TinyUSB |
+| Sans fil | Piles `STM32_WPAN` (BLE, Thread, Zigbee : WB, WBA) et `STM32_BLE` (WB0), LoRaWAN et SubGHz_Phy (WL) |
 | Stockage / données | FatFs, Eclipse ThreadX FileX et LevelX, littlefs, cJSON, nanopb, LibJPEG |
 | Démarrage | MCUboot |
 | Chaîne de compilation | newlib, libgcc, bibliothèques précompilées (`.a`) |
@@ -89,30 +90,41 @@ automatique pour eux.
 
 ## Fiabilité : comment c'est testé
 
-En plus de 31 tests unitaires, la CI **compile 15 exemples officiels de ST sur 6 familles** avec
-arm-none-eabi-gcc, puis compare le SBOM au binaire obtenu :
+En plus de 35 tests unitaires, la CI **compile 28 exemples officiels de ST couvrant 19 familles STM32**
+avec arm-none-eabi-gcc, puis compare le SBOM au binaire obtenu :
 
-| Famille | Cœur | Exemples |
+| Catégorie ST | Familles testées sur de vrais builds | Cœurs |
 |---|---|---|
-| STM32F4 | Cortex-M4F | serveur SSL, serveur HTTP lwIP, décodage JPEG, USB Host / Device, FatFs, FreeRTOS (7 exemples) |
-| STM32F7 | Cortex-M7 | serveur HTTP lwIP + FreeRTOS (projet SW4STM32) |
-| STM32G0 | Cortex-M0+ | FatFs + FreeRTOS sur carte SD |
-| STM32H7 | Cortex-M7 | serveur SSL (Mbed TLS, lwIP, FreeRTOS), décodage JPEG |
-| STM32L4 | Cortex-M4F | FatFs + FreeRTOS, USB Device stockage de masse |
-| STM32U5 | Cortex-M33 | client MQTT (ThreadX, NetX Duo, Wi-Fi), USB HID + CDC (USBX, USB-PD) |
+| Usage général | C0, F0, F1, F3, G0, G4 | Cortex-M0, M0+, M3, M4F |
+| Ultra-basse consommation | L0, L1, L4, L5, U0, U3, U5 | Cortex-M0+, M3, M4F, M33 |
+| Haute performance | F2, F4, F7, H5, H7 | Cortex-M3, M4F, M7, M33 |
+| Sans fil | WB | Cortex-M4F |
 
-Pour chacun, la suite vérifie avec des sources indépendantes de l'outil (infos de débogage DWARF du
-`.elf`, fichiers `.d` du compilateur) que :
+Les exemples couvrent FreeRTOS, ThreadX, lwIP, NetX Duo, Mbed TLS, FatFs, FileX, LibJPEG, USB Device /
+Host / PD, USBX et la pile BLE du WB. Pour chacun, la suite vérifie avec des sources indépendantes de
+l'outil (infos de débogage DWARF du `.elf`, fichiers `.d` du compilateur) que :
 
-- **rien n'est oublié** : chaque octet de code fournisseur du binaire appartient à un composant du SBOM ;
+- **rien n'est oublié** : chaque octet de code fournisseur du binaire appartient à un composant du SBOM
+  (100 % dans les 28 exemples) ;
 - **rien n'est en trop** : chaque composant du SBOM livre réellement du code ;
 - **les versions sont stables** : composants et versions identiques aux références relues à la main ;
 - **le fichier CycloneDX est correct** : schéma officiel, purl et CPE cohérents, même résultat avec un
   chemin relatif ou absolu.
 
-Ces tests ont déjà trouvé et fait corriger plusieurs bugs : composants perdus avec un chemin relatif,
-version de package fausse sur les versions correctives, versions lues à la place de celle du compilateur
-IAR, USBX et USB-PD absents. Détails : [docs/tests.md](docs/tests.md).
+Ces tests ont trouvé et fait corriger 9 bugs de détection : composants perdus avec un chemin relatif,
+version de package fausse sur les versions correctives, version du compilateur IAR lue à la place de
+celle du composant, macros de version que ST a oublié de mettre à jour (U0), et des composants absents
+(USBX, USB-PD, STM32_WPAN, LoRaWAN, `Utilities` imbriqués).
+
+**Familles pas encore testées :**
+
+- *en cours* (un exemple est prêt mais ne passe pas encore ; la raison est notée) : H7RS, N6, WBA, WB0,
+  WL, et les cœurs Cortex-M / A des MPU MP1, MP13, MP2 ;
+- *impossibles pour l'instant* : **STM32G5**, dont le package (STM32Cube 2, projets CMake) a une
+  organisation que fwsbom ne connaît pas encore ; **STM32V8**, sans package public ; la partie Linux des
+  **MP1 / MP2**, qui relève des outils Yocto.
+
+Détails, exemple par exemple : [docs/tests.md](docs/tests.md).
 
 ## Documentation
 
@@ -138,7 +150,8 @@ IAR, USBX et USB-PD absents. Détails : [docs/tests.md](docs/tests.md).
 - Avec la LTO, la présence des composants n'est pas déterminable (`?`).
 - Sans fichiers `.d`, les composants faits d'en-têtes sont estimés en suivant les `#include`, sans
   évaluer les `#if` : un composant peut apparaître en trop.
-- Testé sur les exemples de ST, pas encore sur un projet CubeMX d'utilisateur.
+- Testé sur les exemples de ST de 19 familles, pas encore sur un projet CubeMX d'utilisateur, ni sur les
+  projets à deux images (TrustZone, FSBL + application) ou double cœur.
 
 ## Pourquoi maintenant : le Cyber Resilience Act
 

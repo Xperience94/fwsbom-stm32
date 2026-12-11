@@ -28,6 +28,8 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | (0.4.0+stm32.3) Version du package fausse sur les versions correctives : `package.xml` dit `Release="FW.H7.1.13.0" Patch="FW.H7.1.13.1"`, seul `Release` était lu | `Patch` prioritaire. Corrigé dans 0.4.0+stm32.4 |
 | (0.4.0+stm32.3) Release notes récentes de ST en minuscule (`v1.2.2 / 21-Jan-2022`) : la version du compilateur IAR citée plus bas (`V8.32.3`) était lue à la place | Entrée « version / date » prioritaire, sans tenir compte de la casse. Corrigé dans 0.4.0+stm32.4 |
 | (0.4.0+stm32.3) Archive précompilée rangée dans un composant connu (`USBPDCORE_*.a` de la bibliothèque USB-PD) présentée comme un fichier anonyme | Comptée avec le composant. Corrigé dans 0.4.0+stm32.4 |
+| (0.4.0+stm32.4) Macro de version de la HAL ou de CMSIS Device que ST n'a pas mise à jour (STM32U0 1.3.0 : HAL à 1.0.0, CMSIS Device à 1.2.0) | Les release notes du pilote font foi ; les deux sources sont citées. Corrigé dans 0.4.0+stm32.5 |
+| (0.4.0+stm32.4) `Utilities` rangés un niveau plus bas (`Utilities/lpm/tiny_lpm` du STM32WB) non détectés | Détectés. Corrigé dans 0.4.0+stm32.5 |
 
 ## Ajouts
 
@@ -38,6 +40,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 
 - CMSIS Device, LibJPEG, packs X-CUBE du `.ioc`, newlib et libgcc.
 - Eclipse ThreadX USBX, FileX et LevelX ; bibliothèque USB-PD de ST (cœur et partie propre au composant).
+- Piles sans fil de ST : `STM32_WPAN` (WB, WBA), `STM32_BLE` (WB0), LoRaWAN et SubGHz_Phy (WL).
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.
 - `fwsbom:st-modified` : date de la dernière modification de ST, lue dans `st_readme.txt`.
@@ -73,5 +76,5 @@ FWSBOM_EXAMPLES=F4_SSL_Server python3 -m unittest -v tests/integration/test_stm3
 - LTO : testé seulement avec un fichier `.map` simulé.
 - `--scan` n'a pas été testé en ligne.
 - LibJPEG, HAL, CMSIS, LevelX, USB et USB-PD n'ont pas de CPE : aucune recherche de CVE automatique.
-- Les tests d'intégration ne couvrent que des exemples de ST, pas encore un projet CubeMX utilisateur, ni les projets TrustZone ou double cœur.
+- Les tests d'intégration couvrent 19 familles avec des exemples de ST ; pas encore de projet CubeMX utilisateur, ni de projet à deux images (TrustZone, FSBL) ou double cœur. Voir docs/tests.md pour les familles en cours et celles qui ne sont pas testables.
 - Sans fichiers `.d`, le suivi des `#include` ignore les `#if` : il peut lister un composant en trop.
