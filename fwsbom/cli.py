@@ -50,7 +50,8 @@ def _apply_map(root, map_path, comps, compile_commands=None, depfiles="auto"):
         depfiles = top if any(f.endswith(".d") for _, _, fs in os.walk(top) for f in fs) else None
     src = [c for c in comps if c.linkable]
     link, has_sources = mapfile.analyse(root, map_path, [c.root for c in src], detectors.SKIP_DIRS,
-                                     mapfile.compiled_sources(compile_commands) if compile_commands else None)
+                                     mapfile.compiled_sources(compile_commands) if compile_commands else None,
+                                     mapfile.depfile_sources(depfiles) if depfiles else None)
     for i, c in enumerate(src):
         c.linked = None if c.header_only else mapfile.verdict(i, link, has_sources)
         c.linked_bytes = link.sizes.get(i)

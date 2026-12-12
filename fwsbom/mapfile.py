@@ -171,11 +171,12 @@ def _index_sources(root: str, comp_roots: List[str], skip_dirs: Set[str], compil
 
 
 def analyse(root: str, map_path: str, comp_roots: List[str], skip_dirs: Set[str] = frozenset(),
-            compiled: Optional[Set[str]] = None):
+            compiled: Optional[Set[str]] = None, built: Optional[Set[str]] = None):
     """Attribute every placed object to a component. Returns (Linkage, indices of components with sources).
 
     `compiled` (from compile_commands.json) restricts candidates to files really compiled, which settles
-    which of two vendored copies of a library is used."""
+    which of two vendored copies of a library is used. `built` (real paths, from the .d files) only breaks
+    ties between same-named candidates."""
     roots = [os.path.normpath(r) for r in comp_roots]
     index, has_sources, archives = _index_sources(root, roots, set(skip_dirs), compiled)
     build_dir = os.path.dirname(os.path.abspath(map_path)).replace("\\", "/") + "/"
@@ -200,8 +201,14 @@ def analyse(root: str, map_path: str, comp_roots: List[str], skip_dirs: Set[str]
         cands = index.get(obj[-1], [])
         scores = [(_similarity(obj, parts), o, full) for parts, o, full in cands]
         best = max((s for s, _, _ in scores), default=None)
-        owners = {o for s, o, _ in scores if s == best}
-        files = [full for s, _, full in scores if s == best]
+        tied = [(o, full) for s, o, full in scores if s == best]
+        if built and len(tied) > 1:
+            # Same-named files that the path cannot tell apart (an example's main.c and the main.c of the
+            # CMSIS-DSP test suite): the compiler's .d files say which one this build compiled.
+            compiled_here = [(o, full) for o, full in tied if os.path.realpath(full) in built]
+            tied = compiled_here or tied
+        owners = {o for o, _ in tied}
+        files = [full for _, full in tied]
         if len(files) == 1:
             out.sources.add(files[0])
         if len(owners) == 1 and None not in owners:
@@ -303,6 +310,27 @@ def depfile_inputs(build_dir: str) -> Dict[str, str]:
                     if os.path.isfile(base):
                         out.setdefault(base, dep)
                         break
+    return out
+
+
+def depfile_sources(build_dir: str) -> Set[str]:
+    """The source file each object was compiled from (first prerequisite in its .d file), as real paths."""
+    out = set()
+    for dirpath, _, files in os.walk(build_dir):
+        for f in files:
+            if not f.endswith(".d"):
+                continue
+            with open(os.path.join(dirpath, f), "r", encoding="utf-8", errors="replace") as fh:
+                tokens = fh.read().replace("\\\n", " ").split()
+            for n, tok in enumerate(tokens[:-1]):
+                if tok.endswith(":") and not tokens[n + 1].endswith(":"):
+                    src = tokens[n + 1]
+                    for base in ((src,) if os.path.isabs(src) else
+                                 (os.path.join(dirpath, src), os.path.join(build_dir, src))):
+                        if os.path.isfile(base):
+                            out.add(os.path.realpath(base))
+                            break
+                    break  # the object's own target only, not the phony header targets of -MP
     return out
 
 

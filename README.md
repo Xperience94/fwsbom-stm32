@@ -93,7 +93,7 @@ pas de CPE utilisable : pas de recherche automatique pour eux.
 
 ## Fiabilité : comment c'est testé
 
-En plus de 52 tests unitaires, la CI **compile 40 exemples officiels de ST couvrant 28 familles STM32, et 9 vrais
+En plus de 54 tests unitaires, la CI **compile 40 exemples officiels de ST couvrant 28 familles STM32, et 9 vrais
 projets d'utilisateurs publiés sur GitHub**,
 avec la chaîne officielle Arm GNU Toolchain, puis compare le SBOM au binaire obtenu :
 
@@ -128,7 +128,7 @@ de code tiers, couvert à 100 %. Elle reproduit aussi ce que le poste du dévelo
 un système de fichiers insensible à la casse (Windows), des bibliothèques installées dans `/usr/include`
 (Boost, Blaze), une chaîne de compilation de l'époque du projet (GCC 7.3 pour un package F4 de 2016).
 
-Ces tests ont trouvé et fait corriger **26 bugs de détection**, par exemple : composants perdus avec un
+Ces tests ont trouvé et fait corriger **27 bugs de détection**, par exemple : composants perdus avec un
 chemin relatif, version du compilateur IAR lue à la place de celle du composant, macros de version que ST
 a oublié de mettre à jour (U0, et FreeRTOS 10.2.1), release notes en UTF-16 illisibles (WL), la pile
 CherryUSB d'un projet prise pour la bibliothèque USB de ST, et des composants absents (USBX, USB-PD,
@@ -167,7 +167,9 @@ outils Yocto.
 - Avec la LTO, la présence des composants n'est pas déterminable (`?`).
 - Sans fichiers `.d`, les composants faits d'en-têtes sont estimés en suivant les `#include`, sans
   évaluer les `#if` : un composant peut apparaître en trop (cas connu : `BSP Common` sur l'exemple BLE
-  du WBA). STM32CubeIDE écrit les `.d` par défaut, et le résultat est alors exact.
+  du WBA). Sans eux non plus, deux fichiers de même nom (le `main.c` du projet et celui de la suite de tests
+  de CMSIS-DSP) peuvent rendre un composant « ? ». STM32CubeIDE écrit les `.d` par défaut, et le résultat
+  est alors exact.
 - Testé sur les exemples de ST de 28 familles et sur 9 projets d'utilisateurs. Une bibliothèque tierce que
   fwsbom ne connaît pas, et votre propre code, apparaissent dans la liste des objets « non attribués » du
   résumé (`--summary`) : à vérifier sur chaque projet. Pour les projets à deux images (TrustZone,

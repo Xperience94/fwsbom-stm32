@@ -4,7 +4,7 @@ fwsbom-stm32 est testé à deux niveaux :
 
 | Niveau | Où | Ce qu'il vérifie | Durée |
 |---|---|---|---|
-| Tests unitaires (52) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
+| Tests unitaires (54) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
 | Tests d'intégration (40 exemples de ST + 9 projets d'utilisateurs, × 10 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
 
 Les tests unitaires ne peuvent pas voir qu'un composant est oublié dans un vrai projet : leurs arborescences
@@ -246,6 +246,7 @@ Chacun a été corrigé dans fwsbom et a reçu son test unitaire.
 | Projet utilisateur (TNC4) | Bibliothèques d'en-têtes C++ prises **hors du projet** (Boost dans `/usr/include`, Blaze) : invisibles. fwsbom remonte maintenant depuis chaque fichier lu hors du projet (fichiers `.d`) jusqu'au fichier de version de la bibliothèque. Boost et Blaze sont détectés | 0.4.0+stm32.10 |
 | Projet utilisateur (TNC4) | **CMSIS-DSP** livrée en archive (`libarm_cortexM4lf_math.a`) listée sous le nom de l'archive, sans version, et `arm_math.h` dans aucun composant. Version lue dans `arm_math.h` (1.5.3) | 0.4.0+stm32.10 |
 | Projet utilisateur (TNC4) | Constructeur : le binaire `tnc4-firmware.elf` écarté parce que son nom finit par `firmware.elf`, le nom de la copie de travail | 0.4.0+stm32.10 |
+| 12 exemples de ST (F0 à MP13), premier passage de la CI | Le dossier CMSIS-DSP des packages contient une suite de tests avec son propre `main.c`, de même nom que celui de l'exemple : `main.o` ne pouvait être attribué, et CMSIS-DSP (inutilisée) sortait « ? », gardée par `--linked-only`. À égalité de noms, les fichiers `.d` disent maintenant quel fichier a été compilé ; et `arm_math.h` ne compte comme CMSIS-DSP que dans un dossier DSP | 0.4.0+stm32.10 |
 | G5 | Packages STM32Cube 2 non reconnus : HAL2 (`HAL_VERSION_MAIN`), packs `.pdsc`, `part_drivers/`, release notes sans « V » (`2.1.1 / 13-March-2026`) où seule la version d'IAR (`V9.60.3`) était lue, version du package dans le `sbom_cdx.json` de ST | 0.4.0+stm32.7 |
 
 ### Le constructeur (`tools/ci/build_cubeide.py`)

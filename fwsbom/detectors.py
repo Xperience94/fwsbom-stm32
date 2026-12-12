@@ -272,9 +272,10 @@ DETECTORS = [
       for core in ("core_cm0.h", "core_cm0plus.h", "core_cm3.h", "core_cm4.h", "core_cm7.h")],
     # CMSIS-DSP: Inc/arm_math.h ("@version V1.5.3") next to Lib/libarm_cortexM4lf_math.a in STM32CubeMX projects
     # (Middlewares/ST/ARM/DSP), Drivers/CMSIS/DSP in the packages. The prebuilt library was listed on its own,
-    # without a version, and arm_math.h was in no component.
+    # without a version, and arm_math.h was in no component. Only in a DSP folder: CMSIS 4 keeps arm_math.h in
+    # Drivers/CMSIS/Include, which would make the whole of CMSIS the DSP component.
     Detector("CMSIS-DSP", "Arm", "arm_math.h", _regex(r"CMSIS[ -]DSP[\s\S]{0,400}?@version\s+V?(\d+\.\d+\.\d+)"),
-             root_levels=2, license="Apache-2.0", purl="pkg:generic/arm/cmsis-dsp@{v}"),
+             root_levels=2, license="Apache-2.0", purl="pkg:generic/arm/cmsis-dsp@{v}", path_hint="/dsp/"),
     Detector("FreeRTOS-Plus-TCP", "Amazon / FreeRTOS", "FreeRTOS_IP.h",
              _string_define("ipFR_TCP_VERSION_NUMBER", "V"),
              root_levels=3, license="MIT",

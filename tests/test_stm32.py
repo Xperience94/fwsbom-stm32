@@ -190,6 +190,28 @@ class LinkageTest(Tree):
         self.assertEqual((got["CMSIS-DSP"].version, got["CMSIS-DSP"].linked), ("1.5.3", True))
         self.assertNotIn("libarm_cortexM4lf_math.a", got)
 
+    def test_same_named_file_in_a_component_test_suite(self):
+        # The CMSIS-DSP folder of ST packages has a test suite with its own main.c: the example's main.o tied
+        # with it, and CMSIS-DSP (unused) came out "?", kept by --linked-only (12 ST examples in the CI).
+        # The .d files say which main.c was compiled. CMSIS 4's Drivers/CMSIS/Include/arm_math.h is not DSP.
+        dsp = "Drivers/CMSIS/DSP/"
+        self.put(dsp + "Include/arm_math.h", " * @brief Public header file for CMSIS DSP Library\n * @version V1.5.3\n")
+        self.put(dsp + "Source/BasicMathFunctions/arm_abs_f32.c")
+        self.put(dsp + "DSP_Lib_TestSuite/Common/src/main.c")
+        main_c = self.put("Projects/Board/Examples/FatFs/Src/main.c")
+        self.put("build/Example/User/main.d", "Example/User/main.o: {}\n".format(main_c))
+        body = " .text.main 0x08001000 0x40 ./Example/User/main.o\n"
+        got, _ = self.run_map(body)
+        self.assertIs(got["CMSIS-DSP"].linked, False)
+        got, _ = self.run_map(body, depfiles=None)  # without .d files the tie stays: cannot tell
+        self.assertIsNone(got["CMSIS-DSP"].linked)
+
+    def test_cmsis4_arm_math_is_not_a_dsp_component(self):
+        self.put("Drivers/CMSIS/Include/arm_math.h", " * CMSIS DSP Library\n * @version V1.4.5\n")
+        self.put("Drivers/CMSIS/Include/core_cm3.h",
+                 "#define __CM3_CMSIS_VERSION_MAIN (0x04U)\n#define __CM3_CMSIS_VERSION_SUB (0x1EU)\n")
+        self.assertNotIn("CMSIS-DSP", {c.name for c in detectors.detect(self.root)})
+
     def test_cxx_runtime(self):
         # A C++ user project (SmartPendant, demo/) links libstdc++_nano.a: it was missing from the SBOM. Its path
         # has no version; it is the GCC of libgcc.

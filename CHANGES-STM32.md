@@ -43,6 +43,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | (0.4.0+stm32.9) Pilote BSP copié par CubeMX sans ses release notes (`Drivers/BSP/Components/lan8742`, projet MESC) absent du SBOM | Listé sans version quand le fichier est d'ST. Corrigé dans 0.4.0+stm32.10 |
 | (0.4.0+stm32.9) Bibliothèques d'en-têtes lues hors du projet (Boost dans `/usr/include`, Blaze ; projet TNC4) absentes du SBOM | Trouvées par les fichiers `.d`, en remontant jusqu'au fichier de version. Corrigé dans 0.4.0+stm32.10 |
 | (0.4.0+stm32.9) CMSIS-DSP précompilée listée sous le nom de son archive (`libarm_cortexM4lf_math.a`), sans version | Composant CMSIS-DSP, version lue dans `arm_math.h`. Corrigé dans 0.4.0+stm32.10 |
+| Deux fichiers de même nom que le chemin ne départage pas (le `main.c` d'un exemple et celui de la suite de tests de CMSIS-DSP) : le composant devenait « ? » | Les fichiers `.d` disent lequel a été compilé. 0.4.0+stm32.10 |
 
 ## Ajouts
 
