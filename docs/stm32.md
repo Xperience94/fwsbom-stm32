@@ -132,7 +132,7 @@ OpenAMP de ST) : ils figurent dans le SBOM sans version plutôt que d'en être a
 ## Ce qu'il faut savoir sur un vrai projet
 
 fwsbom a été testé sur de vrais projets d'utilisateurs (voir [tests.md](tests.md)), et une démo détaillée
-montre chaque étape sur l'un d'eux : [demo/smartpendant](../demo/smartpendant/README.md). Ce qu'on y
+montre chaque étape sur l'un d'eux : [demonstration/smartpendant](../demonstration/smartpendant/README.md). Ce qu'on y
 rencontre :
 
 - **Bibliothèques USB de ST sans version.** CubeMX copie leur code sans les release notes : le composant

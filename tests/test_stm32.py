@@ -213,7 +213,7 @@ class LinkageTest(Tree):
         self.assertNotIn("CMSIS-DSP", {c.name for c in detectors.detect(self.root)})
 
     def test_cxx_runtime(self):
-        # A C++ user project (SmartPendant, demo/) links libstdc++_nano.a: it was missing from the SBOM. Its path
+        # A C++ user project (SmartPendant, demonstration/) links libstdc++_nano.a: it was missing from the SBOM. Its path
         # has no version; it is the GCC of libgcc.
         got, _ = self.run_map(
             " .text 0x08001000 0x20 /opt/arm/lib/gcc/arm-none-eabi/13.3.1/thumb/v7e-m+fp/hard/libgcc.a(_udivdi3.o)\n"

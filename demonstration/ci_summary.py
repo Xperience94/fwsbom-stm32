@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Résumé lisible d'une démo fwsbom, en Markdown, pour la page d'un run GitHub Actions.
 
-Le job `demo` de la CI l'ajoute au résumé du run ($GITHUB_STEP_SUMMARY) : on y lit le SBOM produit par ce run
+Le job `demonstration` de la CI l'ajoute au résumé du run ($GITHUB_STEP_SUMMARY) : on y lit le SBOM produit par ce run
 (composants, versions, octets dans le binaire), sa vérification contre le binaire et les failles connues,
 avec une courte explication de ce qu'est un SBOM et des liens vers le tutoriel complet.
 
-usage: python demo/ci_summary.py DOSSIER_DE_SORTIE_DE_LA_DEMO   (celui de demo/run_demo.sh)
+usage: python demonstration/ci_summary.py DOSSIER_DE_SORTIE_DE_LA_DEMO   (celui de demonstration/run_demo.sh)
 """
 import json
 import os
@@ -37,12 +37,12 @@ OUT_DIR = "."  # dossier de la démo lu par main(), pour les liens relatifs
 
 def link(path):
     """Lien vers un fichier du dépôt : à la version de ce run dans GitHub Actions, sinon relatif au dossier de
-    la démo (demo/smartpendant/resume.md se lit tel quel sur GitHub)."""
+    la démo (demonstration/smartpendant/resume.md se lit tel quel sur GitHub)."""
     env = os.environ
     if env.get("GITHUB_REPOSITORY") and env.get("GITHUB_SHA"):
         return "{}/{}/blob/{}/{}".format(env.get("GITHUB_SERVER_URL", "https://github.com"),
                                          env["GITHUB_REPOSITORY"], env["GITHUB_SHA"], path)
-    # the repository the output folder sits in (demo/smartpendant/), else this script's
+    # the repository the output folder sits in (demonstration/smartpendant/), else this script's
     top = OUT_DIR
     while not os.path.isfile(os.path.join(top, "docs", "tutoriel-sbom.md")):
         if os.path.dirname(top) == top:
@@ -93,7 +93,7 @@ def main(out_dir):
 
     out("# SBOM du firmware {} {}\n".format(meta["name"], meta["version"]))
     out("Ce run a **compilé un vrai projet STM32** puis en a produit le **SBOM** avec fwsbom {}, au format "
-        "CycloneDX {}. Tout ce qui suit vient des fichiers produits par ce run (artefact `demo-smartpendant`)."
+        "CycloneDX {}. Tout ce qui suit vient des fichiers produits par ce run (artefact `demonstration-smartpendant`)."
         "\n".format(tool["version"], bom["specVersion"]))
     ok = verif and "ÉCART" not in verif
     packages = [c for c in comps if (props(c).get("fwsbom:kind") or [""])[0] == "package"]
@@ -183,7 +183,7 @@ def main(out_dir):
                 text[:160] + ("…" if len(text) > 160 else "")))
         out("\n**Une faille listée n'est pas forcément exploitable** : le NVD la rattache à des versions, il faut "
             "ensuite vérifier si le produit utilise la partie touchée. Le tri de ces failles pour ce projet est "
-            "expliqué dans [demo/smartpendant/README.md]({}).\n".format(link("demo/smartpendant/README.md")))
+            "expliqué dans [demonstration/smartpendant/README.md]({}).\n".format(link("demonstration/smartpendant/README.md")))
     unchecked = [c["name"] for c in comps if (props(c).get("fwsbom:cve-lookup") or ["cpe"])[0] != "cpe"]
     if unchecked:
         out("Non vérifiables automatiquement : {}. Ils n'ont pas d'identifiant CPE dans le NVD, ou pas de "
@@ -219,8 +219,8 @@ def main(out_dir):
 
     out("## Aller plus loin\n")
     out("- [Tutoriel : comprendre et produire le SBOM d'un firmware STM32]({})".format(link("docs/tutoriel-sbom.md")))
-    out("- [La démo pas à pas : les 7 étapes de fwsbom sur ce projet]({})".format(link("demo/smartpendant/README.md")))
-    out("- Les fichiers de ce run : artefact **`demo-smartpendant`** en bas de cette page (SBOM, étapes, "
+    out("- [La démo pas à pas : les 7 étapes de fwsbom sur ce projet]({})".format(link("demonstration/smartpendant/README.md")))
+    out("- Les fichiers de ce run : artefact **`demonstration-smartpendant`** en bas de cette page (SBOM, étapes, "
         "vérification, failles)")
     print("\n".join(w))
     return 0

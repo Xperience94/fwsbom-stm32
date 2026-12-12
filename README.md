@@ -142,9 +142,11 @@ outils Yocto.
 
 - [**Tutoriel : comprendre et produire le SBOM d'un firmware STM32**](docs/tutoriel-sbom.md) : ce qu'est un
   SBOM, à quoi il sert, comment le lire champ par champ, puis le faire sur son projet et trier les failles.
-- [**Démo sur un vrai projet**](demo/smartpendant/README.md) : SmartPendant (STM32F411, C++, FreeRTOS, FatFs,
-  USB) compilé, puis chaque étape de fwsbom expliquée avec ses vraies sorties, la vérification et les failles.
-  Son [résumé lisible](demo/smartpendant/resume.md) est aussi affiché sur la page de chaque run de la CI.
+- [**Démonstration sur un vrai projet**](demonstration/README.md) : comment obtenir le SBOM de SmartPendant
+  (STM32F411, C++, FreeRTOS, FatFs, USB), avec STM32CubeIDE, en une commande ou dans la CI, puis le faire
+  analyser par le portail [ESP32 PSIRT](https://esp32-psirt.online/fr/sbom). Chaque étape interne de fwsbom
+  y est [expliquée](demonstration/smartpendant/README.md) avec ses vraies sorties, et le
+  [résumé lisible](demonstration/smartpendant/resume.md) est affiché sur la page de chaque run de la CI.
 - [Guide d'utilisation](docs/stm32.md) : installer, compiler, générer, lire chaque champ, utiliser en CI.
 - [Suite de tests](docs/tests.md) : principe, exemples, ce que vérifie chaque test, lancement en local.
 - [Différences avec fwsbom 0.4.0](CHANGES-STM32.md) : corrections et ajouts de ce fork.

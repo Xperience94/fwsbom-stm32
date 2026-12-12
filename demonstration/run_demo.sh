@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Rejoue la démo : un vrai projet STM32 d'utilisateur (SmartPendant, STM32F411), compilé puis passé à fwsbom.
 # Linux (ou WSL), avec la chaîne Arm GNU Toolchain dans le PATH. Les fichiers produits vont dans
-# demo/smartpendant/ (ou le dossier donné en argument).
+# demonstration/smartpendant/ (ou le dossier donné en argument).
 #
-#   demo/run_demo.sh [DOSSIER_DE_SORTIE]
+#   demonstration/run_demo.sh [DOSSIER_DE_SORTIE]
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
 OUT=${1:-$HERE/smartpendant}
 CUBE=${CUBE:-$REPO/cube}
-BUILD=${BUILD:-$REPO/build-demo/smartpendant}
+BUILD=${BUILD:-$REPO/build-demonstration/smartpendant}
 NAME=USER_SmartPendant_F411
 mkdir -p "$OUT" "$BUILD"
 OUT=$(cd "$OUT" && pwd)

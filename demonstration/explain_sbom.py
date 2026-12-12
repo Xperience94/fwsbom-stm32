@@ -4,7 +4,7 @@
 Le script appelle les mêmes fonctions que la commande `fwsbom` et affiche ce qu'elles trouvent entre deux
 étapes. Le SBOM final est identique à celui de `fwsbom ROOT --map MAP --linked-only`.
 
-usage: python demo/explain_sbom.py RACINE_DU_PROJET FICHIER.map [DOSSIER_DES_.d]
+usage: python demonstration/explain_sbom.py RACINE_DU_PROJET FICHIER.map [DOSSIER_DES_.d]
 """
 import json
 import os

@@ -5,8 +5,8 @@ produire celui de votre propre projet STM32 et y chercher les failles connues. C
 
 Tout s'appuie sur un **vrai projet**, [SmartPendant](https://github.com/nickshl/SmartPendant) (boîtier de
 commande CNC, STM32F411, C++, FreeRTOS, FatFs, USB), et sur les **vrais fichiers** que la CI produit en le
-compilant : ils sont dans [`demo/smartpendant/`](../demo/smartpendant/README.md), et chaque run de la CI les
-refait (job `demo`, voir [le chapitre 9](#9-dans-la-ci)).
+compilant : ils sont dans [`demonstration/smartpendant/`](../demonstration/smartpendant/README.md), et chaque run de la CI les
+refait (job `demonstration`, voir [le chapitre 9](#9-dans-la-ci)).
 
 **Sommaire**
 
@@ -89,7 +89,7 @@ monde des licences. Les deux sont acceptés partout ; fwsbom écrit du **Cyclone
 
 ## 4. Lire un vrai SBOM, champ par champ
 
-Ouvrez [`demo/smartpendant/sbom.cdx.json`](../demo/smartpendant/sbom.cdx.json). Sa structure :
+Ouvrez [`demonstration/smartpendant/sbom.cdx.json`](../demonstration/smartpendant/sbom.cdx.json). Sa structure :
 
 ```text
 sbom.cdx.json
@@ -184,8 +184,8 @@ flowchart LR
 ```
 
 Le détail de chaque étape, avec les vraies sorties de SmartPendant, est dans
-[`demo/smartpendant/README.md`](../demo/smartpendant/README.md), et le script
-[`demo/explain_sbom.py`](../demo/explain_sbom.py) l'affiche sur n'importe quel projet compilé.
+[`demonstration/smartpendant/README.md`](../demonstration/smartpendant/README.md), et le script
+[`demonstration/explain_sbom.py`](../demonstration/explain_sbom.py) l'affiche sur n'importe quel projet compilé.
 
 ## 6. Pas à pas : le SBOM de votre projet
 
@@ -223,7 +223,7 @@ fwsbom . --map Release/mon-projet.map --linked-only \
 Les fichiers `.d` sont pris automatiquement dans le dossier du `.map`. Sans eux (`--no-deps`), les composants
 faits d'en-têtes sont estimés en suivant les `#include`.
 
-**Étape 4. Lire le résumé.** Celui de SmartPendant ([`3-resume.txt`](../demo/smartpendant/3-resume.txt)) :
+**Étape 4. Lire le résumé.** Celui de SmartPendant ([`3-resume.txt`](../demonstration/smartpendant/3-resume.txt)) :
 
 ```text
 COMPONENT                    VERSION        LINKED  EVIDENCE
@@ -260,7 +260,7 @@ fwsbom . --map Release/mon-projet.map --linked-only --scan
 
 fwsbom interroge le NVD pour chaque composant qui a un CPE et une version (environ 7 secondes par composant ;
 avec une clé gratuite du NVD dans la variable `NVD_API_KEY`, c'est bien plus rapide). Pour SmartPendant
-([`5-failles.txt`](../demo/smartpendant/5-failles.txt)) :
+([`5-failles.txt`](../demonstration/smartpendant/5-failles.txt)) :
 
 | Faille | Composant | Gravité |
 |---|---|---|
@@ -297,7 +297,7 @@ indépendants de fwsbom :
   chaque octet placé ;
 - les **fichiers `.d`** disent quels fichiers le compilateur a lus.
 
-Pour SmartPendant ([`4-verification.txt`](../demo/smartpendant/4-verification.txt)) : 95 fichiers de code
+Pour SmartPendant ([`4-verification.txt`](../demonstration/smartpendant/4-verification.txt)) : 95 fichiers de code
 tiers utilisés, 160 828 octets placés, **160 828 couverts** par les composants du SBOM. Rien n'est oublié,
 rien n'est en trop. La même vérification tourne sur les exemples de ST de 28 familles de STM32 et sur des
 projets d'utilisateurs : voir [tests.md](tests.md).
@@ -319,16 +319,21 @@ attribués ne doit contenir que votre code.
     fail-on: critical
 ```
 
-**Dans la CI de ce dépôt**, le job `demo` refait toute la démo SmartPendant à chaque push : récupération du
+**Dans la CI de ce dépôt**, le job `demonstration` refait toute la démo SmartPendant à chaque push : récupération du
 projet à un commit figé, compilation, fwsbom, vérification, recherche des failles. Il affiche le résultat sur
 la page du run (onglet *Summary*) : les composants et leurs versions, la vérification, les failles, ce que
 le SBOM ne décrit pas, et un composant expliqué champ par champ. Les fichiers sont joints au run (artefact
-`demo-smartpendant`). Ce résumé est écrit par [`demo/ci_summary.py`](../demo/ci_summary.py), qu'on peut
+`demonstration-smartpendant`). Ce résumé est écrit par [`demonstration/ci_summary.py`](../demonstration/ci_summary.py), qu'on peut
 lancer en local sur les fichiers d'une démo :
 
 ```bash
-python demo/ci_summary.py demo/smartpendant > resume.md
+python demonstration/ci_summary.py demonstration/smartpendant > resume.md
 ```
+
+**Pour aller plus loin**, un portail d'analyse comme [ESP32 PSIRT](https://esp32-psirt.online/fr/sbom) prend
+le SBOM CycloneDX tel quel, le croise avec les bases NVD et OSV et suit les nouvelles failles dans le temps,
+à la main ou depuis la CI : la marche à suivre est dans
+[`demonstration/README.md`](../demonstration/README.md#étape-suivante--faire-analyser-le-sbom-par-le-portail-esp32-psirt).
 
 ## 10. Bonnes pratiques et limites
 

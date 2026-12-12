@@ -2,7 +2,7 @@
 
 Ce dossier montre tout ce qui se passe quand fwsbom produit le SBOM d'un **vrai projet d'utilisateur**,
 compilé pour de vrai. Tous les fichiers ici sont les sorties réelles de [`../run_demo.sh`](../run_demo.sh),
-le script que rejoue le job `demo` de la CI, sans retouche (version actuelle : produite sous Linux, avec la
+le script que rejoue le job `demonstration` de la CI, sans retouche (version actuelle : produite sous Linux, avec la
 même chaîne Arm GNU Toolchain 13.3 que la CI).
 
 Nouveau sur les SBOM ? Commencez par le [tutoriel](../../docs/tutoriel-sbom.md), puis lisez
@@ -190,12 +190,12 @@ Sous Linux ou WSL, avec la chaîne [Arm GNU Toolchain](https://developer.arm.com
 dans le `PATH` :
 
 ```bash
-demo/run_demo.sh                     # écrit dans demo/smartpendant/
-demo/run_demo.sh /tmp/ma-demo        # ou ailleurs
+demonstration/run_demo.sh                     # écrit dans demonstration/smartpendant/
+demonstration/run_demo.sh /tmp/ma-demo        # ou ailleurs
 ```
 
 Sur votre propre projet, l'explication étape par étape s'obtient avec :
 
 ```bash
-python demo/explain_sbom.py <dossier-du-projet> <Debug>/<projet>.map
+python demonstration/explain_sbom.py <dossier-du-projet> <Debug>/<projet>.map
 ```

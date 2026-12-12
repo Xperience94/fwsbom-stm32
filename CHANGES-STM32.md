@@ -58,8 +58,11 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 - OpenAMP et libmetal (coprocesseurs des MPU), intégration OpenAMP de ST, Sigfox (WL).
 - CherryUSB, Dhara, bibliothèque cryptographique de ST (X-CUBE-CRYPTOLIB) ; CMSIS-Core 4.x ; libstdc++.
 - CMSIS-DSP ; Boost et Blaze, y compris installés hors du projet (vus par les fichiers `.d`).
-- `demo/` : démo complète sur un vrai projet (SmartPendant) et script `explain_sbom.py` qui affiche chaque étape de fwsbom.
-- `docs/tutoriel-sbom.md` : tutoriel sur les SBOM (définition, lecture champ par champ, production, tri des failles). `demo/ci_summary.py` écrit le résumé lisible de la démo, affiché sur la page de chaque run de la CI.
+- `demonstration/` (anciennement `demo/`) : démonstration complète sur un vrai projet (SmartPendant) ; comment
+  obtenir son SBOM (STM32CubeIDE, une commande, CI) et le faire analyser par le portail ESP32 PSIRT
+  (formulaire ou API) ; script `explain_sbom.py` qui affiche chaque étape de fwsbom. Le dossier `examples/`
+  d'origine (un SBOM d'exemple isolé, référencé nulle part) est supprimé.
+- `docs/tutoriel-sbom.md` : tutoriel sur les SBOM (définition, lecture champ par champ, production, tri des failles). `demonstration/ci_summary.py` écrit le résumé lisible de la démo, affiché sur la page de chaque run de la CI.
 - Packages STM32Cube 2 (STM32G5) : HAL2, DFP, packs CMSIS de ST (`.pdsc`) pour les composants sans autre source de version, `part_drivers/`, version du package lue dans le `sbom_cdx.json` de ST.
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.

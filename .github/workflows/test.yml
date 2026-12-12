@@ -144,10 +144,11 @@ jobs:
             build-integration/${{ matrix.example }}/firmware.map
             build-integration/${{ matrix.example }}/${{ matrix.example }}.json
 
-  demo:
-    # demo/: a real STM32 user project (SmartPendant, STM32F411) compiled, then through fwsbom step by step,
-    # checked against the binary and scanned against the NVD. The outputs are kept as the "demo-smartpendant"
-    # artifact; demo/smartpendant/ in the repository holds a copy, explained in demo/README.md.
+  demonstration:
+    # demonstration/: a real STM32 user project (SmartPendant, STM32F411) compiled, then through fwsbom step by
+    # step, checked against the binary and scanned against the NVD. The outputs are kept as the
+    # "demonstration-smartpendant" artifact; demonstration/smartpendant/ in the repository holds a copy,
+    # explained in demonstration/README.md.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -168,13 +169,13 @@ jobs:
           mkdir -p ~/arm-gnu-toolchain && tar -xf /tmp/armgcc.tar.xz -C ~/arm-gnu-toolchain --strip-components=1
       - run: echo "$HOME/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
       - name: Run the demo
-        run: demo/run_demo.sh demo-output
+        run: demonstration/run_demo.sh demonstration-output
       # The run's Summary page explains the SBOM this run produced (docs/tutoriel-sbom.md is the full tutorial)
       - name: Explain the SBOM on the run page
         if: always()
-        run: python3 demo/ci_summary.py demo-output >> "$GITHUB_STEP_SUMMARY"
+        run: python3 demonstration/ci_summary.py demonstration-output >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: demo-smartpendant
-          path: demo-output
+          name: demonstration-smartpendant
+          path: demonstration-output

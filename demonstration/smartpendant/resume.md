@@ -1,6 +1,6 @@
 # SBOM du firmware SmartPendant 1.0.0
 
-Ce run a **compilé un vrai projet STM32** puis en a produit le **SBOM** avec fwsbom 0.4.0+stm32.10, au format CycloneDX 1.5. Tout ce qui suit vient des fichiers produits par ce run (artefact `demo-smartpendant`).
+Ce run a **compilé un vrai projet STM32** puis en a produit le **SBOM** avec fwsbom 0.4.0+stm32.10, au format CycloneDX 1.5. Tout ce qui suit vient des fichiers produits par ce run (artefact `demonstration-smartpendant`).
 
 - **9 composants** dans le binaire, issus de STM32Cube FW_F4 1.28.3
 - **505 513 octets** placés dans le binaire, dont **180 132** de code tiers identifié
@@ -51,7 +51,7 @@ Résultat : **aucun octet de code tiers oublié, aucun composant en trop.** ✅
 | [CVE-2021-27504](https://nvd.nist.gov/vuln/detail/CVE-2021-27504) | FreeRTOS-Kernel 10.3.1 | élevée | 7.4 | Texas Instruments devices running FREERTOS, malloc returns a valid pointer to a small buffer on extremely large values, which can trigger an integer overflow vu… |
 | [CVE-2024-30949](https://nvd.nist.gov/vuln/detail/CVE-2024-30949) | newlib 4.4.0 | critique | 9.8 | An issue in newlib v.4.3.0 allows an attacker to execute arbitrary code via the time unit scaling in the _gettimeofday function. |
 
-**Une faille listée n'est pas forcément exploitable** : le NVD la rattache à des versions, il faut ensuite vérifier si le produit utilise la partie touchée. Le tri de ces failles pour ce projet est expliqué dans [demo/smartpendant/README.md](README.md).
+**Une faille listée n'est pas forcément exploitable** : le NVD la rattache à des versions, il faut ensuite vérifier si le produit utilise la partie touchée. Le tri de ces failles pour ce projet est expliqué dans [demonstration/smartpendant/README.md](README.md).
 
 Non vérifiables automatiquement : CMSIS-Core, STM32 USB Device Library, STM32Cube FW_F4, STM32F4xx CMSIS Device, STM32F4xx HAL Driver, libgcc, libstdc++. Ils n'ont pas d'identifiant CPE dans le NVD, ou pas de version dans le projet. Pour eux, il faut suivre les bulletins de l'éditeur.
 
@@ -140,4 +140,4 @@ Dossiers sources déclarés : Application, DevCore, Startup, Src, Middlewares, D
 
 - [Tutoriel : comprendre et produire le SBOM d'un firmware STM32](../../docs/tutoriel-sbom.md)
 - [La démo pas à pas : les 7 étapes de fwsbom sur ce projet](README.md)
-- Les fichiers de ce run : artefact **`demo-smartpendant`** en bas de cette page (SBOM, étapes, vérification, failles)
+- Les fichiers de ce run : artefact **`demonstration-smartpendant`** en bas de cette page (SBOM, étapes, vérification, failles)

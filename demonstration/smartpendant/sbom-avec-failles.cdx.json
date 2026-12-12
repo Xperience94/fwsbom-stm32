@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:f9a11dd5-c31f-4cf7-93be-d0e7056f44fe",
+  "serialNumber": "urn:uuid:185648b4-a2d2-4aa4-a055-9daa0e94d10c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-12T13:33:59+00:00",
+    "timestamp": "2026-12-12T14:03:50+00:00",
     "tools": {
       "components": [
         {
@@ -20,10 +20,10 @@
     "component": {
       "bom-ref": "root-firmware",
       "type": "firmware",
-      "name": "SmartPendant",
-      "version": "1.0.0",
+      "name": "firmware",
+      "version": "0.0.0",
       "supplier": {
-        "name": "D\u00e9mo fwsbom-stm32"
+        "name": "Unknown"
       }
     }
   },
@@ -51,7 +51,7 @@
         },
         {
           "name": "fwsbom:evidence",
-          "value": "included-by:../../build-demo/smartpendant/DevCore/DevCfg.d"
+          "value": "included-by:../../build-demonstration/smartpendant/DevCore/DevCfg.d"
         },
         {
           "name": "fwsbom:kind",
@@ -239,7 +239,7 @@
         },
         {
           "name": "fwsbom:evidence",
-          "value": "included-by:../../build-demo/smartpendant/DevCore/DevCfg.d"
+          "value": "included-by:../../build-demonstration/smartpendant/DevCore/DevCfg.d"
         },
         {
           "name": "fwsbom:kind",
@@ -431,6 +431,66 @@
         "pkg:generic/newlib@4.4.0",
         "pkg:generic/libgcc@13.3.1",
         "pkg:generic/libstdc++@13.3.1"
+      ]
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "id": "CVE-2021-43997",
+      "source": {
+        "name": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-43997"
+      },
+      "ratings": [
+        {
+          "severity": "high",
+          "score": 7.8
+        }
+      ],
+      "description": "FreeRTOS versions 10.2.0 through 10.4.5 do not prevent non-kernel code from calling the xPortRaisePrivilege internal function to raise privilege. FreeRTOS versions through 10.4.6 do not prevent a third party that has already independently gained the ability to execute injected code to achieve further privilege escalation by branching directly inside a FreeRTOS MPU API wrapper function with a manually crafted stack frame. These issues affect ARMv7-M MPU ports, and ARMv8-M ports with MPU support enabled (i.e. configENABLE_MPU set to 1). These are fixed in V10.5.0 and in V10.4.3-LTS Patch 3.",
+      "affects": [
+        {
+          "ref": "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1"
+        }
+      ],
+      "recommendation": "Upgrade to 10.4.6 or later."
+    },
+    {
+      "id": "CVE-2021-27504",
+      "source": {
+        "name": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-27504"
+      },
+      "ratings": [
+        {
+          "severity": "high",
+          "score": 7.4
+        }
+      ],
+      "description": "Texas Instruments devices running FREERTOS, malloc returns a valid \npointer to a small buffer on extremely large values, which can trigger \nan integer overflow vulnerability in 'malloc' for FreeRTOS, resulting in\n code execution.",
+      "affects": [
+        {
+          "ref": "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1"
+        }
+      ]
+    },
+    {
+      "id": "CVE-2024-30949",
+      "source": {
+        "name": "NVD",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30949"
+      },
+      "ratings": [
+        {
+          "severity": "critical",
+          "score": 9.8
+        }
+      ],
+      "description": "An issue in newlib v.4.3.0 allows an attacker to execute arbitrary code via the time unit scaling in the _gettimeofday function.",
+      "affects": [
+        {
+          "ref": "pkg:generic/newlib@4.4.0"
+        }
       ]
     }
   ]
