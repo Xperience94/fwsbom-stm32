@@ -87,14 +87,24 @@ def _apply_map(root, map_path, comps, compile_commands=None, depfiles="auto"):
             purl="pkg:generic/newlib" + ("@" + ver if ver else ""), cpes=[NEWLIB_CPE.format(ver)] if ver else [],
             linked=True, linked_bytes=sum(libc.values()), kind="toolchain",
             evidence=sorted({os.path.basename(a) for a in libc})))
+    gcc_version = ""
     for a, n in link.toolchain.items():
         if os.path.basename(a) == "libgcc.a":
             m = re.search(r"/(\d+\.\d+\.\d+)/", a)
-            ver = m.group(1) if m else ""
+            ver = gcc_version = m.group(1) if m else ""
             extra.append(detectors.Component(
                 name="libgcc", version=ver, supplier="GNU Project", root=root,
                 license="GPL-3.0-or-later WITH GCC-exception-3.1", purl="pkg:generic/libgcc" + ("@" + ver if ver else ""),
                 linked=True, linked_bytes=n, kind="toolchain", evidence=["libgcc.a"]))
+    # C++ projects link GCC's C++ runtime too (libstdc++_nano.a / libsupc++.a). Its path carries no version:
+    # it is the GCC of libgcc.
+    cxx = {a: n for a, n in link.toolchain.items() if re.match(r"lib(stdc\+\+|supc\+\+)(_nano)?\.a$", os.path.basename(a))}
+    if cxx:
+        extra.append(detectors.Component(
+            name="libstdc++", version=gcc_version, supplier="GNU Project", root=root,
+            license="GPL-3.0-or-later WITH GCC-exception-3.1",
+            purl="pkg:generic/libstdc++" + ("@" + gcc_version if gcc_version else ""), linked=True,
+            linked_bytes=sum(cxx.values()), kind="toolchain", evidence=sorted({os.path.basename(a) for a in cxx})))
     for a, n in sorted(link.prebuilt.items()):
         name = os.path.basename(a)
         extra.append(detectors.Component(

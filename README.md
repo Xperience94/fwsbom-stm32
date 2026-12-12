@@ -70,7 +70,7 @@ disent d'où vient la version et combien d'octets il occupe dans le binaire.
 | Stockage / données | FatFs, Eclipse ThreadX FileX et LevelX, littlefs, Dhara, cJSON, nanopb, LibJPEG |
 | Sécurité ST | Bibliothèque cryptographique (X-CUBE-CRYPTOLIB), STCryptoLib et STFCF (STM32Cube 2) |
 | Démarrage | MCUboot |
-| Chaîne de compilation | newlib, libgcc, bibliothèques précompilées (`.a`) |
+| Chaîne de compilation | newlib, libgcc, libstdc++ (projets C++), bibliothèques précompilées (`.a`) |
 
 La colonne `LINKED` vaut `yes` (dans le binaire), `no` (présent dans l'arborescence mais écarté par
 l'éditeur de liens ; retiré avec `--linked-only`) ou `?` (impossible à dire, par exemple avec la LTO).
@@ -124,7 +124,7 @@ La CI teste 6 projets STM32CubeMX publiés sur GitHub (contrôleur de pendant CN
 manettes, clé USB sur QSPI, coffre de clés, tutoriel ThreadX), figés sur un commit, en lançant fwsbom sur le
 dossier du projet comme un utilisateur : 410 ko de code tiers, couvert à 100 %.
 
-Ces tests ont trouvé et fait corriger **21 bugs de détection**, par exemple : composants perdus avec un
+Ces tests ont trouvé et fait corriger **22 bugs de détection**, par exemple : composants perdus avec un
 chemin relatif, version du compilateur IAR lue à la place de celle du composant, macros de version que ST
 a oublié de mettre à jour (U0, et FreeRTOS 10.2.1), release notes en UTF-16 illisibles (WL), la pile
 CherryUSB d'un projet prise pour la bibliothèque USB de ST, et des composants absents (USBX, USB-PD,
@@ -136,6 +136,8 @@ outils Yocto.
 
 ## Documentation
 
+- [**Démo sur un vrai projet**](demo/smartpendant/README.md) : SmartPendant (STM32F411, C++, FreeRTOS, FatFs,
+  USB) compilé, puis chaque étape de fwsbom expliquée avec ses vraies sorties, la vérification et les failles.
 - [Guide d'utilisation](docs/stm32.md) : installer, compiler, générer, lire chaque champ, utiliser en CI.
 - [Suite de tests](docs/tests.md) : principe, exemples, ce que vérifie chaque test, lancement en local.
 - [Différences avec fwsbom 0.4.0](CHANGES-STM32.md) : corrections et ajouts de ce fork.

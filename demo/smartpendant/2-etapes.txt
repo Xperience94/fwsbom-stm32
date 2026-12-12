@@ -1,0 +1,149 @@
+
+====================================================================================================
+ÉTAPE 1 — Recherche des composants dans les sources (sans le .map)
+====================================================================================================
+fwsbom parcourt l'arborescence et reconnaît chaque composant à un fichier marqueur, puis lit sa
+version dans ce fichier : macros de version, release notes de ST, fichier VERSION, package.xml, .ioc.
+
+COMPOSANT                        VERSION    GENRE     VERSION LUE DANS
+CMSIS-Core                       5.6        source    Drivers/CMSIS/Include/cmsis_version.h
+FatFs                            R0.12c     source    Middlewares/Third_Party/FatFs/src/ff.h
+FreeRTOS-Kernel                  10.3.1     source    Middlewares/Third_Party/FreeRTOS/Source/include/task.h
+STM32 USB Device Library         (aucune)   source    Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c
+STM32Cube FW_F4                  1.28.3     package   SmartPendant.ioc
+STM32F4xx CMSIS Device           2.6.11     source    Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h
+STM32F4xx HAL Driver             1.8.5      source    Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c
+
+7 composant(s) trouvé(s) dans l'arborescence. À ce stade, on ne sait pas lesquels sont dans le binaire.
+
+====================================================================================================
+ÉTAPE 2 — Lecture du fichier .map de l'éditeur de liens
+====================================================================================================
+Le .map liste chaque objet (.o) dont des octets ont été PLACÉS dans l'image, avec leur taille.
+Les sections jetées par --gc-sections et les lignes LOAD ne comptent pas.
+
+185 objets placés, 505513 octets au total.
+Les plus gros :
+     69988 octets  ./Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang/heap_4.o
+     32891 octets  ./Application/ProbeScr.o
+     30586 octets  ./Application/Little-C.o
+     23555 octets  ./Application/GrblComm.o
+     19199 octets  ./Application/Application.o
+     18818 octets  ./Application/ProgramSender.o
+     14896 octets  ./Application/DirectControlScr.o
+     14737 octets  ./Middlewares/Third_Party/FatFs/src/ff.o
+
+====================================================================================================
+ÉTAPE 3 — Attribution de chaque objet à un composant
+====================================================================================================
+Chaque objet est rattaché au fichier source du même nom dont le chemin ressemble le plus au sien,
+puis au composant qui contient ce fichier. Les archives de la chaîne de compilation donnent newlib
+(libc, libm), libgcc et, pour un projet C++, libstdc++.
+
+COMPOSANT                            OCTETS  VERDICT D'APRÈS LE .map SEUL
+CMSIS-Core                                0  inconnu (fait d'en-têtes, ou nom ambigu)
+FatFs                                 16741  présent (octets placés)
+FreeRTOS-Kernel                       84795  présent (octets placés)
+STM32 USB Device Library               8287  présent (octets placés)
+STM32F4xx CMSIS Device                    0  inconnu (fait d'en-têtes, ou nom ambigu)
+STM32F4xx HAL Driver                  51069  présent (octets placés)
+                                      11064  chaîne de compilation : libm.a
+                                       4692  chaîne de compilation : libc_nano.a
+                                       3256  chaîne de compilation : libgcc.a
+                                        173  chaîne de compilation : crtbegin.o
+                                         31  chaîne de compilation : libstdc++_nano.a
+                                         16  chaîne de compilation : crtn.o
+                                          8  chaîne de compilation : crti.o
+
+====================================================================================================
+ÉTAPE 4 — Composants faits d'en-têtes ou inclus par #include : fichiers .d du compilateur
+====================================================================================================
+CMSIS, les en-têtes de pilotes ou une police incluse par #include ne laissent aucun objet dans le
+.map. Les fichiers .d écrits par le compilateur listent chaque fichier réellement lu : un composant
+dont un fichier a été lu par une source liée est présent.
+
+Mode : 158 fichiers .d trouvés dans /home/runner/work/fwsbom-stm32/fwsbom-stm32/build-demo/smartpendant (résultat exact).
+
+  CMSIS-Core                     présent ; preuve (fichier .d qui le cite) : DevCfg.d
+  STM32F4xx CMSIS Device         présent ; preuve (fichier .d qui le cite) : DevCfg.d
+
+====================================================================================================
+ÉTAPE 5 — Filtre --linked-only
+====================================================================================================
+Ne restent dans le SBOM que les composants présents (oui) ou indécidables (?).
+
+  garde   CMSIS-Core                       5.6        présent : oui
+  garde   FatFs                            R0.12c     présent : oui
+  garde   FreeRTOS-Kernel                  10.3.1     présent : oui
+  garde   STM32 USB Device Library         (aucune)   présent : oui
+  garde   STM32Cube FW_F4                  1.28.3     présent : ?
+  garde   STM32F4xx CMSIS Device           2.6.11     présent : oui
+  garde   STM32F4xx HAL Driver             1.8.5      présent : oui
+  garde   newlib                           4.4.0      présent : oui
+  garde   libgcc                           13.3.1     présent : oui
+  garde   libstdc++                        13.3.1     présent : oui
+
+====================================================================================================
+ÉTAPE 6 — Ce que le SBOM ne décrit pas : objets non attribués
+====================================================================================================
+325381 des 505513 octets du binaire viennent d'objets qu'aucun composant connu ne réclame : le code du
+projet lui-même, ou une bibliothèque que fwsbom ne connaît pas. À relire sur chaque projet.
+
+    241460 octets  ./Application
+     26510 octets  ./DevCore/Display/Fonts
+     25071 octets  ./DevCore/Display
+     15800 octets  ./Src
+      5200 octets  ./DevCore/Drivers
+      2926 octets  ./DevCore/FreeRtosWrapper
+      2506 octets  ./DevCore/UiEngine
+      2157 octets  ./DevCore/Framework
+      1307 octets  ./DevCore/Tasks
+      1112 octets  ./DevCore/Math
+       664 octets  ./DevCore/Libraries
+       490 octets  ./Startup
+
+====================================================================================================
+ÉTAPE 7 — Le fichier CycloneDX
+====================================================================================================
+10 composants, format CycloneDX 1.5. Exemple d'entrée :
+
+{
+  "type": "library",
+  "bom-ref": "pkg:generic/fatfs@R0.12c",
+  "name": "FatFs",
+  "version": "R0.12c",
+  "supplier": {
+    "name": "ChaN"
+  },
+  "purl": "pkg:generic/fatfs@R0.12c",
+  "licenses": [
+    {
+      "license": {
+        "name": "FatFs (BSD-1-Clause-style)"
+      }
+    }
+  ],
+  "cpe": "cpe:2.3:a:elm-chan:fatfs:r0.12c:*:*:*:*:*:*:*",
+  "properties": [
+    {
+      "name": "fwsbom:evidence",
+      "value": "Middlewares/Third_Party/FatFs/src/ff.h"
+    },
+    {
+      "name": "fwsbom:kind",
+      "value": "source"
+    },
+    {
+      "name": "fwsbom:cve-lookup",
+      "value": "cpe"
+    },
+    {
+      "name": "fwsbom:linked",
+      "value": "true"
+    },
+    {
+      "name": "fwsbom:linked-bytes",
+      "value": "16741"
+    }
+  ]
+}

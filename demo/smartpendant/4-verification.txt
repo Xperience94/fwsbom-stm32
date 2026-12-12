@@ -1,0 +1,4 @@
+[compiler .d files] 95 vendor files used, 160828 bytes placed, 160828 covered by 6 linked components
+  résultat : aucun écart
+[#include estimate] 95 vendor files used, 160828 bytes placed, 160828 covered by 6 linked components
+  résultat : aucun écart

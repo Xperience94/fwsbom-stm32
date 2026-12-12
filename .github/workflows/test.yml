@@ -125,3 +125,34 @@ jobs:
             build-integration/${{ matrix.example }}/sbom.cdx.json
             build-integration/${{ matrix.example }}/firmware.map
             build-integration/${{ matrix.example }}/${{ matrix.example }}.json
+
+  demo:
+    # demo/: a real STM32 user project (SmartPendant, STM32F411) compiled, then through fwsbom step by step,
+    # checked against the binary and scanned against the NVD. The outputs are kept as the "demo-smartpendant"
+    # artifact; demo/smartpendant/ in the repository holds a copy, explained in demo/README.md.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Cache the Arm GNU Toolchain
+        id: armgcc
+        uses: actions/cache@v6
+        with:
+          path: ~/arm-gnu-toolchain
+          key: arm-gnu-toolchain-13.3.rel1-x86_64
+      - name: Download the Arm GNU Toolchain 13.3.rel1
+        if: steps.armgcc.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o /tmp/armgcc.tar.xz https://developer.arm.com/-/media/Files/downloads/gnu/13.3.rel1/binrel/arm-gnu-toolchain-13.3.rel1-x86_64-arm-none-eabi.tar.xz
+          echo "95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83af4  /tmp/armgcc.tar.xz" | sha256sum -c
+          mkdir -p ~/arm-gnu-toolchain && tar -xf /tmp/armgcc.tar.xz -C ~/arm-gnu-toolchain --strip-components=1
+      - run: echo "$HOME/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
+      - name: Run the demo
+        run: demo/run_demo.sh demo-output
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: demo-smartpendant
+          path: demo-output

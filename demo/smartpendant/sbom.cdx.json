@@ -1,0 +1,437 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:0599a5a1-9b9b-4a82-ac2f-13fb0fe3d622",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-12T10:46:32+00:00",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "fwsbom",
+          "version": "0.4.0+stm32.9",
+          "supplier": {
+            "name": "Chen Embedded Software LLC"
+          }
+        }
+      ]
+    },
+    "component": {
+      "bom-ref": "root-firmware",
+      "type": "firmware",
+      "name": "SmartPendant",
+      "version": "1.0.0",
+      "supplier": {
+        "name": "D\u00e9mo fwsbom-stm32"
+      }
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/cmsis-core@5.6",
+      "name": "CMSIS-Core",
+      "version": "5.6",
+      "supplier": {
+        "name": "Arm"
+      },
+      "purl": "pkg:generic/cmsis-core@5.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/CMSIS/Include/cmsis_version.h"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../build-demo/smartpendant/DevCore/DevCfg.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/fatfs@R0.12c",
+      "name": "FatFs",
+      "version": "R0.12c",
+      "supplier": {
+        "name": "ChaN"
+      },
+      "purl": "pkg:generic/fatfs@R0.12c",
+      "licenses": [
+        {
+          "license": {
+            "name": "FatFs (BSD-1-Clause-style)"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:elm-chan:fatfs:r0.12c:*:*:*:*:*:*:*",
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Middlewares/Third_Party/FatFs/src/ff.h"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "16741"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1",
+      "name": "FreeRTOS-Kernel",
+      "version": "10.3.1",
+      "supplier": {
+        "name": "Amazon / FreeRTOS"
+      },
+      "purl": "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:o:amazon:freertos:10.3.1:*:*:*:*:*:*:*",
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Middlewares/Third_Party/FreeRTOS/Source/include/task.h"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "84795"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/STMicroelectronics/stm32-mw-usb-device",
+      "name": "STM32 USB Device Library",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:github/STMicroelectronics/stm32-mw-usb-device",
+      "licenses": [
+        {
+          "license": {
+            "name": "SLA0044 / Apache-2.0 (see package)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:unknown-version"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "8287"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/STMicroelectronics/STM32CubeF4@v1.28.3",
+      "name": "STM32Cube FW_F4",
+      "version": "1.28.3",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:github/STMicroelectronics/STM32CubeF4@v1.28.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "See package"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "SmartPendant.ioc"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "package"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/STMicroelectronics/cmsis-device-f4@v2.6.11",
+      "name": "STM32F4xx CMSIS Device",
+      "version": "2.6.11",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:github/STMicroelectronics/cmsis-device-f4@v2.6.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "included-by:../../build-demo/smartpendant/DevCore/DevCfg.d"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:github/STMicroelectronics/stm32f4xx-hal-driver@v1.8.5",
+      "name": "STM32F4xx HAL Driver",
+      "version": "1.8.5",
+      "supplier": {
+        "name": "STMicroelectronics"
+      },
+      "purl": "pkg:github/STMicroelectronics/stm32f4xx-hal-driver@v1.8.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "source"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "51069"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/newlib@4.4.0",
+      "name": "newlib",
+      "version": "4.4.0",
+      "supplier": {
+        "name": "newlib project"
+      },
+      "purl": "pkg:generic/newlib@4.4.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "See toolchain"
+          }
+        }
+      ],
+      "cpe": "cpe:2.3:a:newlib_project:newlib:4.4.0:*:*:*:*:*:*:*",
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "libc_nano.a"
+        },
+        {
+          "name": "fwsbom:evidence",
+          "value": "libm.a"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "toolchain"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "15756"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/libgcc@13.3.1",
+      "name": "libgcc",
+      "version": "13.3.1",
+      "supplier": {
+        "name": "GNU Project"
+      },
+      "purl": "pkg:generic/libgcc@13.3.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-3.0-or-later WITH GCC-exception-3.1"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "libgcc.a"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "toolchain"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "3256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/libstdc++@13.3.1",
+      "name": "libstdc++",
+      "version": "13.3.1",
+      "supplier": {
+        "name": "GNU Project"
+      },
+      "purl": "pkg:generic/libstdc++@13.3.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-3.0-or-later WITH GCC-exception-3.1"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "fwsbom:evidence",
+          "value": "libstdc++_nano.a"
+        },
+        {
+          "name": "fwsbom:kind",
+          "value": "toolchain"
+        },
+        {
+          "name": "fwsbom:cve-lookup",
+          "value": "not-possible:no-cpe"
+        },
+        {
+          "name": "fwsbom:linked",
+          "value": "true"
+        },
+        {
+          "name": "fwsbom:linked-bytes",
+          "value": "31"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "root-firmware",
+      "dependsOn": [
+        "pkg:generic/cmsis-core@5.6",
+        "pkg:generic/fatfs@R0.12c",
+        "pkg:github/FreeRTOS/FreeRTOS-Kernel@V10.3.1",
+        "pkg:github/STMicroelectronics/stm32-mw-usb-device",
+        "pkg:github/STMicroelectronics/STM32CubeF4@v1.28.3",
+        "pkg:github/STMicroelectronics/cmsis-device-f4@v2.6.11",
+        "pkg:github/STMicroelectronics/stm32f4xx-hal-driver@v1.8.5",
+        "pkg:generic/newlib@4.4.0",
+        "pkg:generic/libgcc@13.3.1",
+        "pkg:generic/libstdc++@13.3.1"
+      ]
+    }
+  ]
+}

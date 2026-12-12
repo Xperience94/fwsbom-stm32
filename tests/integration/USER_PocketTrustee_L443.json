@@ -6,6 +6,7 @@
   "STM32L4xx CMSIS Device": "1.7.5",
   "STM32L4xx HAL Driver": "1.13.6",
   "libgcc": "",
+  "libstdc++": "",
   "littlefs": "2.11",
   "newlib": ""
 }

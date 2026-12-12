@@ -1,0 +1,22 @@
+COMPONENT                    VERSION        LINKED  EVIDENCE
+CMSIS-Core                   5.6            yes     Drivers/CMSIS/Include/cmsis_version.h
+FatFs                        R0.12c         yes     Middlewares/Third_Party/FatFs/src/ff.h
+FreeRTOS-Kernel              10.3.1         yes     Middlewares/Third_Party/FreeRTOS/Source/include/task.h
+STM32 USB Device Library     unknown        yes     Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c
+STM32Cube FW_F4              1.28.3         ?       SmartPendant.ioc
+STM32F4xx CMSIS Device       2.6.11         yes     Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f4xx.h
+STM32F4xx HAL Driver         1.8.5          yes     Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c
+newlib                       4.4.0          yes     libc_nano.a
+libgcc                       13.3.1         yes     libgcc.a
+libstdc++                    13.3.1         yes     libstdc++_nano.a
+10 component(s)
+No CVE lookup possible for: CMSIS-Core, STM32 USB Device Library, STM32F4xx CMSIS Device, STM32F4xx HAL Driver, libgcc, libstdc++
+325381 of 505513 bytes come from objects not tied to any known component (your code, or a library fwsbom does not know):
+    241460  ./Application
+     26510  ./DevCore/Display/Fonts
+     25071  ./DevCore/Display
+     15800  ./Src
+      5200  ./DevCore/Drivers
+      2926  ./DevCore/FreeRtosWrapper
+      2506  ./DevCore/UiEngine
+      2157  ./DevCore/Framework

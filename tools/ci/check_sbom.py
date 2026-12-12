@@ -39,7 +39,7 @@ def vendor_dirs(package):
     if "Drivers" in top:
         return [os.path.join(package, d) for d in CLASSIC_VENDOR if d in top]
     return [os.path.join(package, d) for d in top if d not in NOT_VENDOR]
-TOOLCHAIN_VERSIONED = {"newlib", "libgcc"}  # version follows the compiler installed on the runner
+TOOLCHAIN_VERSIONED = {"newlib", "libgcc", "libstdc++"}  # version follows the compiler installed on the runner
 
 
 def under(path, root):

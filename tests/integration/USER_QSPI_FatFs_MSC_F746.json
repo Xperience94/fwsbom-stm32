@@ -6,5 +6,6 @@
   "STM32F7xx CMSIS Device": "1.2.7",
   "STM32F7xx HAL Driver": "1.2.10",
   "libgcc": "",
+  "libstdc++": "",
   "newlib": ""
 }

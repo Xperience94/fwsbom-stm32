@@ -4,7 +4,7 @@ fwsbom-stm32 est testé à deux niveaux :
 
 | Niveau | Où | Ce qu'il vérifie | Durée |
 |---|---|---|---|
-| Tests unitaires (48) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
+| Tests unitaires (49) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
 | Tests d'intégration (40 exemples de ST + 6 projets d'utilisateurs, × 10 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
 
 Les tests unitaires ne peuvent pas voir qu'un composant est oublié dans un vrai projet : leurs arborescences
@@ -226,6 +226,7 @@ Chacun a été corrigé dans fwsbom et a reçu son test unitaire.
 | Projet utilisateur (F746) | **Dhara** (gestion de flash NAND, 3,5 ko) absent du SBOM | 0.4.0+stm32.8 |
 | Projet utilisateur (LCR, F3 1.10) | **CMSIS-Core 4.30** non détecté : pas de `cmsis_version.h` avant CMSIS 5.1, la version est dans `core_cm4.h` | 0.4.0+stm32.8 |
 | Projet utilisateur (PocketTrustee) | Bibliothèque crypto de ST (X-CUBE-CRYPTOLIB 4.0.3) listée sous le nom de son archive `libSTM32Cryptographic_CM4.a` | 0.4.0+stm32.8 |
+| Démo (SmartPendant) et projets C++ | `libstdc++` (bibliothèque C++ de GCC) liée au binaire mais absente du SBOM | 0.4.0+stm32.9 |
 | G5 | Packages STM32Cube 2 non reconnus : HAL2 (`HAL_VERSION_MAIN`), packs `.pdsc`, `part_drivers/`, release notes sans « V » (`2.1.1 / 13-March-2026`) où seule la version d'IAR (`V9.60.3`) était lue, version du package dans le `sbom_cdx.json` de ST | 0.4.0+stm32.7 |
 
 ### Le constructeur (`tools/ci/build_cubeide.py`)

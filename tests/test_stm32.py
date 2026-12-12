@@ -146,6 +146,15 @@ class LinkageTest(Tree):
         self.assertEqual(got["libgcc"].version, "13.3.1")
         self.assertEqual((got["libtouchgfx.a"].kind, got["libtouchgfx.a"].linked_bytes), ("prebuilt", 0x30))
 
+    def test_cxx_runtime(self):
+        # A C++ user project (SmartPendant, demo/) links libstdc++_nano.a: it was missing from the SBOM. Its path
+        # has no version; it is the GCC of libgcc.
+        got, _ = self.run_map(
+            " .text 0x08001000 0x20 /opt/arm/lib/gcc/arm-none-eabi/13.3.1/thumb/v7e-m+fp/hard/libgcc.a(_udivdi3.o)\n"
+            " .text 0x08001020 0x1f /opt/arm/arm-none-eabi/lib/thumb/v7e-m+fp/hard/libstdc++_nano.a(new_op.o)\n")
+        self.assertEqual((got["libstdc++"].version, got["libstdc++"].kind, got["libstdc++"].linked_bytes),
+                         ("13.3.1", "toolchain", 0x1f))
+
     def test_usbpd_core_prebuilt_archive_belongs_to_the_library(self):
         # STM32CubeU5 USBX examples link USBPDCORE_NOPD_CM33_wc32.a: it was reported as an anonymous
         # prebuilt file and the USB-PD library itself was missing from the SBOM.

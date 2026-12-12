@@ -1,0 +1,27 @@
+Checking 3 component(s) against the NVD (about 7 s each; set NVD_API_KEY to go faster)...
+  FatFs
+  FreeRTOS-Kernel
+  newlib
+COMPONENT                    VERSION        LINKED  KNOWN VULNERABILITIES
+CMSIS-Core                   5.6            yes     NOT CHECKED (no CPE)
+FatFs                        R0.12c         yes     none known
+FreeRTOS-Kernel              10.3.1         yes     2 (2 high); fixed versions include 10.4.6
+STM32 USB Device Library     unknown        yes     NOT CHECKED (unknown version)
+STM32Cube FW_F4              1.28.3         ?       NOT CHECKED (no CPE)
+STM32F4xx CMSIS Device       2.6.11         yes     NOT CHECKED (no CPE)
+STM32F4xx HAL Driver         1.8.5          yes     NOT CHECKED (no CPE)
+newlib                       4.4.0          yes     1 (1 critical)
+libgcc                       13.3.1         yes     NOT CHECKED (no CPE)
+libstdc++                    13.3.1         yes     NOT CHECKED (no CPE)
+A listed vulnerability means the version is affected per NVD; whether your product is exploitable depends on configuration and use.
+10 component(s)
+No CVE lookup possible for: CMSIS-Core, STM32 USB Device Library, STM32F4xx CMSIS Device, STM32F4xx HAL Driver, libgcc, libstdc++
+325381 of 505513 bytes come from objects not tied to any known component (your code, or a library fwsbom does not know):
+    241460  ./Application
+     26510  ./DevCore/Display/Fonts
+     25071  ./DevCore/Display
+     15800  ./Src
+      5200  ./DevCore/Drivers
+      2926  ./DevCore/FreeRtosWrapper
+      2506  ./DevCore/UiEngine
+      2157  ./DevCore/Framework

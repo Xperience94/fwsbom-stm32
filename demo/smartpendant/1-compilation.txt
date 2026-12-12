@@ -1,0 +1,8 @@
+Compilateur : arm-none-eabi-gcc (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 13.3.1 20240614
+Cœur et FPU (lus dans le .cproject) : -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+Optimisation (celle du projet) : -O0
+Dossiers sources déclarés : Application, DevCore, Startup, Src, Middlewares, Drivers
+158 fichiers compilés, édition de liens faite : firmware.elf, firmware.map, 158 fichiers .d
+   text	   data	    bss	    dec	    hex	filename
+ 375600	    888	 129944	 506432	  7ba40	/home/runner/work/fwsbom-stm32/fwsbom-stm32/build-demo/smartpendant/firmware.elf
+

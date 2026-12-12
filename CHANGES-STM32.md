@@ -39,6 +39,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | (0.4.0+stm32.6) Release notes sans « V » (`2.1.1 / 13-March-2026`, STM32Cube 2) : la version d'IAR citée (`V9.60.3`) était lue à la place ; versions précédées d'un nom d'outil retenues en dernier recours | Entrées sans « V » reconnues, versions des outils ignorées. Corrigé dans 0.4.0+stm32.7 |
 | (0.4.0+stm32.7) Une pile USB tierce (CherryUSB) prise pour la bibliothèque USB de ST, à cause de son fichier `usbd_core.c` | Les détecteurs de repli de ST exigent la mention « STMicroelectronics ». Corrigé dans 0.4.0+stm32.8 |
 | (0.4.0+stm32.7) CMSIS-Core 4.x (sans `cmsis_version.h`) non détecté | Version lue dans `core_cmX.h`. Corrigé dans 0.4.0+stm32.8 |
+| (0.4.0+stm32.8) Projets C++ : `libstdc++` liée au binaire mais absente du SBOM (vu dans la démo SmartPendant) | Déclarée, avec la version de GCC de libgcc. Corrigé dans 0.4.0+stm32.9 |
 
 ## Ajouts
 
@@ -51,7 +52,8 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 - Eclipse ThreadX USBX, FileX et LevelX ; bibliothèque USB-PD de ST (cœur et partie propre au composant).
 - Piles sans fil de ST : `STM32_WPAN` (WB, WBA), `STM32_BLE` (WB0), LoRaWAN et SubGHz_Phy (WL).
 - OpenAMP et libmetal (coprocesseurs des MPU), intégration OpenAMP de ST, Sigfox (WL).
-- CherryUSB, Dhara, bibliothèque cryptographique de ST (X-CUBE-CRYPTOLIB) ; CMSIS-Core 4.x.
+- CherryUSB, Dhara, bibliothèque cryptographique de ST (X-CUBE-CRYPTOLIB) ; CMSIS-Core 4.x ; libstdc++.
+- `demo/` : démo complète sur un vrai projet (SmartPendant) et script `explain_sbom.py` qui affiche chaque étape de fwsbom.
 - Packages STM32Cube 2 (STM32G5) : HAL2, DFP, packs CMSIS de ST (`.pdsc`) pour les composants sans autre source de version, `part_drivers/`, version du package lue dans le `sbom_cdx.json` de ST.
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.
