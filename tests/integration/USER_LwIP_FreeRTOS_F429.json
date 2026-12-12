@@ -1,0 +1,9 @@
+{
+  "CMSIS-Core": "4.30",
+  "FreeRTOS-Kernel": "8.2.3",
+  "STM32F4xx CMSIS Device": "2.6.0",
+  "STM32F4xx HAL Driver": "1.6.0",
+  "libgcc": "",
+  "lwIP": "1.5.0",
+  "newlib": ""
+}

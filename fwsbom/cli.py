@@ -79,6 +79,13 @@ def _apply_map(root, map_path, comps, compile_commands=None, depfiles="auto"):
             elif c.header_only:
                 c.linked = False
     extra = []
+    if not link.lto and link.sources and depfiles:
+        # Header-only libraries the build read from outside the project (TNC4: Boost in /usr/include): only
+        # the .d files can show them; the tree fwsbom scans does not contain them.
+        for c, read in detectors.detect_outside(root, reached):
+            c.linked = True
+            c.evidence.append("included-by:" + os.path.relpath(reached[read], root).replace("\\", "/"))
+            extra.append(c)
     libc = {a: n for a, n in link.toolchain.items() if _LIBC.match(os.path.basename(a))}
     if libc:
         ver = _newlib_version(libc)

@@ -72,9 +72,9 @@ def check(package, build, expected_path, deps="auto", update=False, unidentified
     skipped = [os.path.realpath(os.path.join(package, u)) for u in unidentified]
     comps, link = cli._apply_map(package, os.path.join(build, "firmware.map"), detectors.detect(package),
                                  depfiles=deps)
-    # Vendor code: the vendor folders, plus wherever a detected component sits (a user project's Lib/littlefs)
-    vendor = vendor_dirs(package) + [os.path.realpath(c.root) for c in comps
-                                     if c.kind == "source" and under(os.path.realpath(c.root), package)]
+    # Vendor code: the vendor folders, plus wherever a detected component sits: a user project's Lib/littlefs,
+    # or outside the project (Boost in /usr/include, found through the .d files)
+    vendor = vendor_dirs(package) + [os.path.realpath(c.root) for c in comps if c.kind == "source"]
 
     def is_vendor(path):
         return any(under(path, v) for v in vendor) and not any(under(path, s) for s in skipped)

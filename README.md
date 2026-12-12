@@ -68,6 +68,7 @@ disent d'où vient la version et combien d'octets il occupe dans le binaire.
 | Sans fil | Piles `STM32_WPAN` (BLE, Thread, Zigbee : WB, WBA) et `STM32_BLE` (WB0), LoRaWAN, SubGHz_Phy et Sigfox (WL) |
 | Multiprocesseur | OpenAMP, libmetal et intégration OpenAMP de ST (coprocesseurs des MPU MP1 / MP2) |
 | Stockage / données | FatFs, Eclipse ThreadX FileX et LevelX, littlefs, Dhara, cJSON, nanopb, LibJPEG |
+| Calcul | CMSIS-DSP (sources ou archive précompilée), Boost et Blaze (bibliothèques C++ d'en-têtes, même installées hors du projet, dans `/usr/include`) |
 | Sécurité ST | Bibliothèque cryptographique (X-CUBE-CRYPTOLIB), STCryptoLib et STFCF (STM32Cube 2) |
 | Démarrage | MCUboot |
 | Chaîne de compilation | newlib, libgcc, libstdc++ (projets C++), bibliothèques précompilées (`.a`) |
@@ -92,7 +93,7 @@ pas de CPE utilisable : pas de recherche automatique pour eux.
 
 ## Fiabilité : comment c'est testé
 
-En plus de 48 tests unitaires, la CI **compile 40 exemples officiels de ST couvrant 28 familles STM32, et 6 vrais
+En plus de 52 tests unitaires, la CI **compile 40 exemples officiels de ST couvrant 28 familles STM32, et 9 vrais
 projets d'utilisateurs publiés sur GitHub**,
 avec la chaîne officielle Arm GNU Toolchain, puis compare le SBOM au binaire obtenu :
 
@@ -120,15 +121,18 @@ sources indépendantes de l'outil (infos de débogage DWARF du `.elf`, fichiers 
 
 **Projets d'utilisateurs.** Les exemples de ST sont propres ; un vrai projet, non : pilotes copiés sans
 release notes, bibliothèques ajoutées n'importe où, C++, projets STM32CubeIDE, SW4STM32, TrueSTUDIO ou CMake.
-La CI teste 6 projets STM32CubeMX publiés sur GitHub (contrôleur de pendant CNC, LCR-mètre, rejeu de
-manettes, clé USB sur QSPI, coffre de clés, tutoriel ThreadX), figés sur un commit, en lançant fwsbom sur le
-dossier du projet comme un utilisateur : 410 ko de code tiers, couvert à 100 %.
+La CI teste 9 projets STM32CubeMX publiés sur GitHub (contrôleur de pendant CNC, LCR-mètre, rejeu de
+manettes, clé USB sur QSPI, coffre de clés, tutoriel ThreadX, contrôleur de moteur, modem radio amateur en C++,
+serveur lwIP), figés sur un commit, en lançant fwsbom sur le dossier du projet comme un utilisateur : 755 ko
+de code tiers, couvert à 100 %. Elle reproduit aussi ce que le poste du développeur fournissait sans le dire :
+un système de fichiers insensible à la casse (Windows), des bibliothèques installées dans `/usr/include`
+(Boost, Blaze), une chaîne de compilation de l'époque du projet (GCC 7.3 pour un package F4 de 2016).
 
-Ces tests ont trouvé et fait corriger **22 bugs de détection**, par exemple : composants perdus avec un
+Ces tests ont trouvé et fait corriger **26 bugs de détection**, par exemple : composants perdus avec un
 chemin relatif, version du compilateur IAR lue à la place de celle du composant, macros de version que ST
 a oublié de mettre à jour (U0, et FreeRTOS 10.2.1), release notes en UTF-16 illisibles (WL), la pile
 CherryUSB d'un projet prise pour la bibliothèque USB de ST, et des composants absents (USBX, USB-PD,
-STM32_WPAN, LoRaWAN, OpenAMP, Dhara, CMSIS-Core 4.x…). La liste complète est dans
+STM32_WPAN, LoRaWAN, OpenAMP, Dhara, CMSIS-Core 4.x, Boost et Blaze hors du projet…). La liste complète est dans
 [docs/tests.md](docs/tests.md).
 
 **Pas testables :** **STM32V8**, sans package public ; la partie Linux des **MP1 / MP2**, qui relève des
@@ -136,8 +140,11 @@ outils Yocto.
 
 ## Documentation
 
+- [**Tutoriel : comprendre et produire le SBOM d'un firmware STM32**](docs/tutoriel-sbom.md) : ce qu'est un
+  SBOM, à quoi il sert, comment le lire champ par champ, puis le faire sur son projet et trier les failles.
 - [**Démo sur un vrai projet**](demo/smartpendant/README.md) : SmartPendant (STM32F411, C++, FreeRTOS, FatFs,
   USB) compilé, puis chaque étape de fwsbom expliquée avec ses vraies sorties, la vérification et les failles.
+  Son [résumé lisible](demo/smartpendant/resume.md) est aussi affiché sur la page de chaque run de la CI.
 - [Guide d'utilisation](docs/stm32.md) : installer, compiler, générer, lire chaque champ, utiliser en CI.
 - [Suite de tests](docs/tests.md) : principe, exemples, ce que vérifie chaque test, lancement en local.
 - [Différences avec fwsbom 0.4.0](CHANGES-STM32.md) : corrections et ajouts de ce fork.
@@ -161,7 +168,7 @@ outils Yocto.
 - Sans fichiers `.d`, les composants faits d'en-têtes sont estimés en suivant les `#include`, sans
   évaluer les `#if` : un composant peut apparaître en trop (cas connu : `BSP Common` sur l'exemple BLE
   du WBA). STM32CubeIDE écrit les `.d` par défaut, et le résultat est alors exact.
-- Testé sur les exemples de ST de 28 familles et sur 6 projets d'utilisateurs. Une bibliothèque tierce que
+- Testé sur les exemples de ST de 28 familles et sur 9 projets d'utilisateurs. Une bibliothèque tierce que
   fwsbom ne connaît pas, et votre propre code, apparaissent dans la liste des objets « non attribués » du
   résumé (`--summary`) : à vérifier sur chaque projet. Pour les projets à deux images (TrustZone,
   boot + application), chaque image a son propre SBOM.

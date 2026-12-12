@@ -12,11 +12,17 @@ usage: fetch_cube.py DEST EXAMPLE [EXAMPLE...]     (all examples must belong to 
        DEST/<package id> receives the package, e.g. cube/H7
 """
 import configparser
+import hashlib
+import io
 import json
 import os
+import posixpath
 import re
+import shutil
 import subprocess
 import sys
+import tarfile
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HERE, "..", "..", "tests", "integration", "examples.json")
@@ -78,7 +84,42 @@ def fetch_project(dest_root, name, spec):
     git("checkout", "--quiet", "FETCH_HEAD", cwd=dest)
     if os.path.isfile(os.path.join(dest, ".gitmodules")):
         git("submodule", "update", "--init", "--recursive", "--depth", "1", "--jobs", "8", cwd=dest)
+    # Projects written on Windows may spell a folder two ways (MESC: #include "DASH/..." for MESC_RTOS/Dash).
+    # A symbolic link gives Linux the case-insensitive name the author's file system provided.
+    for alias, target in spec.get("case_aliases", {}).items():
+        link = os.path.join(dest, alias)
+        if not os.path.lexists(link):
+            os.symlink(target, link, target_is_directory=True)
     print("{}: {}@{}".format(name, spec["repo"], spec["commit"][:12]), file=sys.stderr)
+
+
+def fetch_headers(dest, lib, dl):
+    """A header-only library the project's author installed on their machine and no package manager offers
+    (TNC4: Blaze, in /usr/include/blaze): its official release archive, checked against the sha256 of
+    examples.json, unpacked into DEST/<lib>, a folder outside the project like the author's /usr/include."""
+    out = os.path.join(dest, lib)
+    if os.path.isdir(out):
+        return
+    req = urllib.request.Request(dl["url"], headers={"User-Agent": "fwsbom-ci"})
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        data = resp.read()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != dl["sha256"]:
+        raise SystemExit("{}: sha256 {}, expected {}".format(dl["url"], digest, dl["sha256"]))
+    prefix = dl["folder"].strip("/") + "/"
+    part = out + ".part"
+    shutil.rmtree(part, ignore_errors=True)
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        for member in tar.getmembers():
+            name = posixpath.normpath(member.name)  # "./blaze-3.8/blaze/Math.h"; a "../" never matches prefix
+            if not (member.isfile() and name.startswith(prefix)):
+                continue
+            target = os.path.join(part, *name[len(prefix):].split("/"))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with tar.extractfile(member) as src, open(target, "wb") as fh:
+                shutil.copyfileobj(src, fh)
+    os.replace(part, out)
+    print("{}: {} ({} bytes, sha256 OK)".format(lib, dl["url"], len(data)), file=sys.stderr)
 
 
 def main(argv):
@@ -89,6 +130,8 @@ def main(argv):
     if any(n in projects for n in names):
         for n in names:
             fetch_project(dest_root, n, projects[n])
+            for lib, dl in projects[n].get("header_downloads", {}).items():
+                fetch_headers(os.path.join(dest_root, n + ".headers"), lib, dl)
         return 0
     examples = [config["examples"][n] for n in names]
     pkg_ids = {e["package"] for e in examples}

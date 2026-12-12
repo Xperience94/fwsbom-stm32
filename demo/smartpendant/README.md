@@ -2,10 +2,15 @@
 
 Ce dossier montre tout ce qui se passe quand fwsbom produit le SBOM d'un **vrai projet d'utilisateur**,
 compilé pour de vrai. Tous les fichiers ici sont les sorties réelles de [`../run_demo.sh`](../run_demo.sh),
-exécuté par la CI (job `demo`), sans retouche.
+le script que rejoue le job `demo` de la CI, sans retouche (version actuelle : produite sous Linux, avec la
+même chaîne Arm GNU Toolchain 13.3 que la CI).
+
+Nouveau sur les SBOM ? Commencez par le [tutoriel](../../docs/tutoriel-sbom.md), puis lisez
+[`resume.md`](resume.md) : la page que la CI affiche pour ce projet.
 
 | Fichier | Contenu |
 |---|---|
+| [`resume.md`](resume.md) | **Le résumé lisible** : composants, vérification, failles, ce que le SBOM ne couvre pas (c'est la page *Summary* du run dans la CI) |
 | [`1-compilation.txt`](1-compilation.txt) | La compilation du projet : chaîne, options lues dans le projet, taille du binaire |
 | [`2-etapes.txt`](2-etapes.txt) | Les 7 étapes internes de fwsbom, affichées une à une (script [`../explain_sbom.py`](../explain_sbom.py)) |
 | [`3-resume.txt`](3-resume.txt) | Ce qu'affiche la commande `fwsbom ... --summary` |

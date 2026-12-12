@@ -62,7 +62,7 @@ CMSIS, les en-têtes de pilotes ou une police incluse par #include ne laissent a
 .map. Les fichiers .d écrits par le compilateur listent chaque fichier réellement lu : un composant
 dont un fichier a été lu par une source liée est présent.
 
-Mode : 158 fichiers .d trouvés dans /home/runner/work/fwsbom-stm32/fwsbom-stm32/build-demo/smartpendant (résultat exact).
+Mode : 158 fichiers .d trouvés dans build-demo/smartpendant (résultat exact).
 
   CMSIS-Core                     présent ; preuve (fichier .d qui le cite) : DevCfg.d
   STM32F4xx CMSIS Device         présent ; preuve (fichier .d qui le cite) : DevCfg.d

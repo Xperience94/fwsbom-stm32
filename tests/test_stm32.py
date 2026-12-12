@@ -122,6 +122,39 @@ class LinkageTest(Tree):
         got, _ = self.run_map(" .text.main 0x08001000 0x40 ./Core/Src/main.o\n", depfiles=None)
         self.assertIs(got["BSP Common"].linked, False)
 
+    def test_header_only_library_outside_the_project(self):
+        # User project TNC4 uses Boost from the developer's /usr/include: only the .d files show it was read.
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        boost = os.path.join(outside.name, "include", "boost")
+        os.makedirs(os.path.join(boost, "intrusive"))
+        with open(os.path.join(boost, "version.hpp"), "w") as fh:
+            fh.write("#define BOOST_VERSION 108300\n")
+        list_hpp = os.path.join(boost, "intrusive", "list.hpp")
+        open(list_hpp, "w").close()
+        # and Blaze, whose version file sits one folder down (blaze/system/Version.h)
+        blaze = os.path.join(outside.name, "include", "blaze")
+        os.makedirs(os.path.join(blaze, "system"))
+        os.makedirs(os.path.join(blaze, "math"))
+        with open(os.path.join(blaze, "system", "Version.h"), "w") as fh:
+            fh.write("#define BLAZE_MAJOR_VERSION 3\n#define BLAZE_MINOR_VERSION 8\n#define BLAZE_PATCH_VERSION 0\n")
+        matrix_h = os.path.join(blaze, "math", "Matrix.h")
+        open(matrix_h, "w").close()
+        main_c = self.put("Core/Src/main.cpp", "#include <boost/intrusive/list.hpp>\n#include <blaze/math/Matrix.h>\n")
+        self.put("build/main.d", "main.o: {} {} {}\n".format(main_c, list_hpp, matrix_h))
+        map_path = self.put("build/fw.map", HEAD + " .text.main 0x08001000 0x40 {}\n".format(
+            os.path.join(self.root, "build", "main.o")))
+        comps, _ = cli._apply_map(self.root, map_path, detectors.detect(self.root))
+        got = {c.name: c for c in comps}
+        self.assertEqual((got["Boost"].version, got["Boost"].linked), ("1.83.0", True))
+        self.assertIn("cpe:2.3:a:boost:boost:1.83.0:*:*:*:*:*:*:*", got["Boost"].cpes)
+        # (real paths: Windows runners give the temporary folder as a short name, C:\Users\RUNNER~1\...)
+        self.assertEqual((got["Blaze"].version, got["Blaze"].linked, os.path.realpath(got["Blaze"].root)),
+                         ("3.8", True, os.path.realpath(blaze)))
+        # without the .d files, fwsbom cannot see outside the tree
+        comps, _ = cli._apply_map(self.root, map_path, detectors.detect(self.root), depfiles=None)
+        self.assertFalse({"Boost", "Blaze"} & {c.name for c in comps})
+
     def test_same_named_header_resolves_to_the_nearest_one(self):
         self.put("Drivers/BSP/Components/ampire480272/Release_Notes.html", "V1.0.4")
         self.put("Drivers/BSP/Components/ampire480272/ampire480272.h")
@@ -145,6 +178,17 @@ class LinkageTest(Tree):
         self.assertEqual((got["newlib"].version, got["newlib"].linked_bytes), ("", 0x10))
         self.assertEqual(got["libgcc"].version, "13.3.1")
         self.assertEqual((got["libtouchgfx.a"].kind, got["libtouchgfx.a"].linked_bytes), ("prebuilt", 0x30))
+
+    def test_cmsis_dsp_prebuilt_library(self):
+        # STM32CubeMX copies CMSIS-DSP as Inc/arm_math.h + Lib/libarm_cortexM4lf_math.a (TNC4): the library was
+        # listed alone, without a version, and arm_math.h belonged to no component.
+        self.put("Middlewares/ST/ARM/DSP/Inc/arm_math.h",
+                 " * @brief    Public header file for CMSIS DSP LibraryU\n * @version  V1.5.3\n")
+        self.put("Middlewares/ST/ARM/DSP/Lib/libarm_cortexM4lf_math.a")
+        got, _ = self.run_map(" .text 0x08001000 0x40 ../Middlewares/ST/ARM/DSP/Lib/libarm_cortexM4lf_math.a"
+                              "(arm_fir_f32.o)\n")
+        self.assertEqual((got["CMSIS-DSP"].version, got["CMSIS-DSP"].linked), ("1.5.3", True))
+        self.assertNotIn("libarm_cortexM4lf_math.a", got)
 
     def test_cxx_runtime(self):
         # A C++ user project (SmartPendant, demo/) links libstdc++_nano.a: it was missing from the SBOM. Its path
@@ -198,6 +242,16 @@ class DetectTest(Tree):
         self.put("package.xml", '<Package><PackDescription Release="FW.F4.1.29.0"></PackDescription></Package>')
         self.assertEqual(self.versions(), {"BSP STM324x9I_EVAL": "3.0.4", "BSP stmpe811": "2.0.3",
                                            "Utilities Log": "1.0.4", "STM32Cube FW_F4": "1.29.0"})
+
+    def test_bsp_component_copied_without_release_notes(self):
+        # STM32CubeMX copies the Ethernet PHY driver a LWIP project uses (MESC: lan8742) without its release
+        # notes: it was missing from the SBOM. Listed without a version; someone else's driver is not ST's.
+        self.put("Drivers/BSP/Components/lan8742/lan8742.c", "  * Copyright (c) 2017 STMicroelectronics.\n")
+        self.put("Drivers/BSP/Components/lan8742/lan8742.h")
+        self.put("Drivers/BSP/Components/w25q/w25q.c", "/* Copyright (c) 2020 Someone Else */\n")
+        self.put("Drivers/BSP/Components/stmpe811/Release_Notes.html", "<h2>V2.0.3 / 21-June-2023</h2>")
+        self.put("Drivers/BSP/Components/stmpe811/stmpe811.c", "  * Copyright (c) 2023 STMicroelectronics.\n")
+        self.assertEqual(self.versions(), {"BSP lan8742": "", "BSP stmpe811": "2.0.3"})
 
     def test_package_patch_release(self):
         # STM32CubeH7 v1.13.1, CubeL4 v1.18.2, CubeG0 v1.6.3: the patch number is only in Patch="...".

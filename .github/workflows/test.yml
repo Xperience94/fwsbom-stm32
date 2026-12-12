@@ -64,8 +64,15 @@ jobs:
           cfg = json.load(open("tests/integration/examples.json"))
           ex = cfg["examples"]
           # ST examples share their package (cube/F4...); a user project is its own checkout (cube/USER_...)
-          jobs = [{"example": n, "package": e["package"]} for n, e in ex.items() if "pending" not in e]
-          jobs += [{"example": n, "package": n} for n, e in cfg.get("projects", {}).items() if "pending" not in e]
+          jobs = [{"example": n, "package": e["package"], "spec": e} for n, e in ex.items() if "pending" not in e]
+          jobs += [{"example": n, "package": n, "spec": e} for n, e in cfg.get("projects", {}).items()
+                   if "pending" not in e]
+          for job in jobs:  # compiler (default: the first one listed) and system packages of each job
+              spec = job.pop("spec")
+              cc_id = spec.get("compiler", next(iter(cfg["compilers"])))
+              cc = cfg["compilers"][cc_id]
+              job.update(compiler=cc_id, compiler_url=cc["url"], compiler_sha256=cc["sha256"],
+                         apt=" ".join(spec.get("apt", [])))
           print("matrix=" + json.dumps({"include": jobs}))
           PY
 
@@ -85,20 +92,28 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      # The official Arm GNU Toolchain, the one STM32CubeIDE's "GNU Tools for STM32" is built from. Ubuntu's
-      # gcc-arm-none-eabi ships GCC's own stdint.h, which some ST libraries (STM32_BLE cryptolib) do not expect.
-      - name: Cache the Arm GNU Toolchain
+      # The official Arm GNU Toolchain, the one STM32CubeIDE's "GNU Tools for STM32" is built from (Ubuntu's
+      # gcc-arm-none-eabi ships GCC's own stdint.h, which some ST libraries do not expect). A project may ask
+      # for the compiler of its time ("compiler" in examples.json, with the reason): the F429 user project.
+      - name: Cache the Arm toolchain ${{ matrix.compiler }}
         id: armgcc
         uses: actions/cache@v6
         with:
           path: ~/arm-gnu-toolchain
-          key: arm-gnu-toolchain-13.3.rel1-x86_64
-      - name: Download the Arm GNU Toolchain 13.3.rel1
+          key: arm-gnu-toolchain-${{ matrix.compiler }}-x86_64
+      - name: Download the Arm toolchain ${{ matrix.compiler }}
         if: steps.armgcc.outputs.cache-hit != 'true'
+        env:
+          URL: ${{ matrix.compiler_url }}
+          SHA256: ${{ matrix.compiler_sha256 }}
         run: |
-          curl -sSfL -o /tmp/armgcc.tar.xz https://developer.arm.com/-/media/Files/downloads/gnu/13.3.rel1/binrel/arm-gnu-toolchain-13.3.rel1-x86_64-arm-none-eabi.tar.xz
-          echo "95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83af4  /tmp/armgcc.tar.xz" | sha256sum -c
-          mkdir -p ~/arm-gnu-toolchain && tar -xf /tmp/armgcc.tar.xz -C ~/arm-gnu-toolchain --strip-components=1
+          curl -sSfL -o /tmp/armgcc.tar "$URL"
+          sha256sum /tmp/armgcc.tar
+          echo "$SHA256  /tmp/armgcc.tar" | sha256sum -c
+          mkdir -p ~/arm-gnu-toolchain && tar -xf /tmp/armgcc.tar -C ~/arm-gnu-toolchain --strip-components=1
+      - name: System packages the project needs (${{ matrix.apt }})
+        if: matrix.apt != ''
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ matrix.apt }}
       - name: Put the toolchain on PATH, install the CycloneDX validator and CMake (STM32Cube 2 examples)
         run: |
           echo "$HOME/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
@@ -107,7 +122,10 @@ jobs:
         id: cube
         uses: actions/cache@v6
         with:
-          path: cube/${{ matrix.package }}
+          # <project>.headers: header-only libraries a user project needs from outside its tree (TNC4: Blaze)
+          path: |
+            cube/${{ matrix.package }}
+            cube/${{ matrix.package }}.headers
           key: cube-${{ matrix.example }}-${{ hashFiles('tools/ci/fetch_cube.py', 'tests/integration/examples.json') }}
       - name: Fetch ${{ matrix.package }}
         if: steps.cube.outputs.cache-hit != 'true'
@@ -151,6 +169,10 @@ jobs:
       - run: echo "$HOME/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
       - name: Run the demo
         run: demo/run_demo.sh demo-output
+      # The run's Summary page explains the SBOM this run produced (docs/tutoriel-sbom.md is the full tutorial)
+      - name: Explain the SBOM on the run page
+        if: always()
+        run: python3 demo/ci_summary.py demo-output >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -74,7 +74,9 @@ def main(argv):
     top = os.path.dirname(map_path) if deps == "auto" else (deps or "")
     n_d = sum(1 for _, _, fs in os.walk(top) for f in fs if f.endswith(".d")) if top else 0
     if n_d:
-        print("Mode : {} fichiers .d trouvés dans {} (résultat exact).\n".format(n_d, top))
+        # relative to the working directory: the output does not depend on where the repository sits
+        print("Mode : {} fichiers .d trouvés dans {} (résultat exact).\n".format(
+            n_d, os.path.relpath(top).replace(os.sep, "/")))
     else:
         print("Mode : pas de fichiers .d, estimation en suivant les #include depuis les sources liées\n"
               "(les #if ne sont pas évalués : un composant peut apparaître en trop).\n")

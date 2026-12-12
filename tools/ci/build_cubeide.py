@@ -275,7 +275,7 @@ def _resolve_preset(presets, name):
     return merged
 
 
-def build_cmake(src, out):
+def build_cmake(src, out, extra=()):
     """CMake project (STM32Cube 2 examples, STM32CubeMX "CMake" projects): configure its release preset with
     the "Unix Makefiles" generator (Ninja, the presets' generator, deletes the compiler's .d files once read)
     and -g (STM32CubeMX's Release has no debug info, which the check reads; -g changes no code), build, and
@@ -297,11 +297,13 @@ def build_cmake(src, out):
         tf = expand(preset["toolchainFile"])
         defs.append("-DCMAKE_TOOLCHAIN_FILE=" + (tf if os.path.isabs(tf) else os.path.join(src, tf)))
     # -g last on every compile line: STM32CubeMX's toolchain file sets CMAKE_C_FLAGS_RELEASE "-Os -g0", which
-    # comes after anything passed in CMAKE_C_FLAGS. A compiler launcher appends it instead.
+    # comes after anything passed in CMAKE_C_FLAGS. A compiler launcher appends it instead, with the extra
+    # flags a project needs (TNC4: -isystem for the Boost headers its author has installed), which toolchain
+    # files would otherwise overwrite.
     os.makedirs(out, exist_ok=True)
     launcher = os.path.join(out, "with-debug-info.sh")
     with open(launcher, "w", newline="\n") as fh:
-        fh.write('#!/bin/sh\nexec "$@" -g\n')
+        fh.write('#!/bin/sh\nexec "$@" -g {}\n'.format(" ".join(shlex.quote(f) for f in extra)))
     os.chmod(launcher, 0o755)
     defs += ["-DCMAKE_C_COMPILER_LAUNCHER=" + launcher, "-DCMAKE_CXX_COMPILER_LAUNCHER=" + launcher]
     for cmd in (["cmake", "-S", src, "-B", out, "-G", "Unix Makefiles", *defs],
@@ -310,7 +312,8 @@ def build_cmake(src, out):
         if r.returncode:
             raise RuntimeError("{} failed:\n{}".format(" ".join(cmd[:3]), (r.stdout + r.stderr)[-4000:]))
     for ext in ("elf", "map"):
-        found = [f for f in glob.glob(os.path.join(out, "*." + ext)) if not f.endswith("firmware." + ext)]
+        # (not our own copy, firmware.elf; tnc4-firmware.elf is the project's)
+        found = [f for f in glob.glob(os.path.join(out, "*." + ext)) if os.path.basename(f) != "firmware." + ext]
         if len(found) != 1:
             raise RuntimeError("expected one .{} in {}, found {}".format(ext, out, found))
         shutil.copyfile(found[0], os.path.join(out, "firmware." + ext))
@@ -345,7 +348,7 @@ def build(ide, out, extra=(), kind=None, optimization="-Os"):
     os.makedirs(out, exist_ok=True)
     has_presets = os.path.isfile(os.path.join(ide, "CMakePresets.json"))
     if kind == "cmake" or (kind is None and has_presets and not os.path.isfile(os.path.join(ide, ".cproject"))):
-        return build_cmake(ide, out)
+        return build_cmake(ide, out, extra)
     cpu = cpu_flags(ide)
     opt = project_optimization(ide) if optimization == "project" else optimization
     base = cpu + [opt, "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + list(extra)

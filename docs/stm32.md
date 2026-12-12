@@ -1,7 +1,8 @@
 # Guide d'utilisation : SBOM d'un projet STM32
 
 Ce guide explique comment produire le SBOM d'un firmware STM32 avec ce fork de fwsbom, et comment lire
-le résultat. Pour la façon dont l'outil est testé, voir [tests.md](tests.md).
+le résultat. Pour la façon dont l'outil est testé, voir [tests.md](tests.md). Pour découvrir les SBOM
+(ce que c'est, à quoi ça sert, comment les lire), commencer par le [tutoriel](tutoriel-sbom.md).
 
 ## 1. Installer
 
@@ -143,6 +144,15 @@ rencontre :
   décrit pas.
 - **Vieux projets.** CMSIS-Core 4.x, FreeRTOS 9, FatFs R0.11 : les versions sont lues dans les fichiers
   d'époque, sans dépendre de leur format actuel.
+- **Bibliothèques prises hors du projet.** Une bibliothèque d'en-têtes installée sur le poste (Boost dans
+  `/usr/include`, Blaze par un lien symbolique) n'est pas dans le dossier du projet. fwsbom la trouve grâce
+  aux fichiers `.d` : il remonte depuis chaque fichier lu hors du projet jusqu'au fichier de version de la
+  bibliothèque, et l'ajoute au SBOM avec le chemin où il l'a lue. Sans les `.d`, elle est invisible. Sa
+  version est celle **du poste qui a compilé** : produire le SBOM sur la machine de build du produit.
+- **Pilotes BSP copiés par CubeMX.** Le pilote du PHY Ethernet d'un projet lwIP (`lan8742`) est copié sans
+  ses release notes : il apparaît comme `BSP lan8742`, sans version.
+- **CMSIS-DSP précompilée.** CubeMX copie `arm_math.h` et l'archive `libarm_cortexM4lf_math.a` : le
+  composant s'appelle CMSIS-DSP, avec la version d'`arm_math.h`.
 
 ## 5. Exploiter le SBOM
 

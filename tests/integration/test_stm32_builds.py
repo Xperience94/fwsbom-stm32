@@ -20,6 +20,7 @@ tools/ci/fetch_cube.py. An example that is not fetched is skipped.
     FWSBOM_EXAMPLES=F4_SSL_Server,...   only these examples (default: all)
     FWSBOM_BUILD=build-integration      where builds go (default: build-integration in the repository)
     FWSBOM_UPDATE=1                     write tests/integration/<example>.json from this run
+    FWSBOM_SYSTEM_INCLUDE=/usr/include  where a project's "system_headers" come from (TNC4: boost)
 
     python -m unittest -v tests/integration/test_stm32_builds.py
 """
@@ -43,6 +44,8 @@ with open(os.path.join(HERE, "examples.json"), encoding="utf-8") as _fh:
 CUBE = os.path.abspath(os.environ.get("FWSBOM_CUBE", os.path.join(REPO, "cube")))
 BUILD = os.path.abspath(os.environ.get("FWSBOM_BUILD", os.path.join(REPO, "build-integration")))
 UPDATE = os.environ.get("FWSBOM_UPDATE") == "1"
+# Where the "system_headers" of a project come from (TNC4: boost); the CI installs them with apt
+SYSTEM_INCLUDE = os.environ.get("FWSBOM_SYSTEM_INCLUDE", "/usr/include")
 # Examples marked "pending" in examples.json (not working yet, reason given there) only run when named.
 PROJECTS = CONFIG.get("projects", {})
 ALL = dict(CONFIG["examples"], **PROJECTS)
@@ -118,7 +121,20 @@ class Example(unittest.TestCase):
         cls.expected_path = os.path.join(HERE, cls.example + ".json")
         cls.map = os.path.join(cls.build, "firmware.map")
         if not os.path.isfile(cls.map):
-            build_cubeide.build(cls.project, cls.build, extra=spec.get("cflags", ()), kind=spec.get("build"),
+            extra = list(spec.get("cflags", ()))
+            if spec.get("system_headers"):
+                # Header-only libraries the author installed on their machine (TNC4: Boost from the "apt"
+                # packages, Blaze from "header_downloads", which fetch_cube.py puts in cube/<project>.headers):
+                # only those, not the host's whole /usr/include.
+                sysinc = cls.build + "-sysinc"
+                os.makedirs(sysinc, exist_ok=True)
+                downloaded = os.path.join(CUBE, cls.example + ".headers")
+                for lib in spec["system_headers"]:
+                    src = os.path.join(downloaded if lib in spec.get("header_downloads", {}) else SYSTEM_INCLUDE, lib)
+                    if not os.path.lexists(os.path.join(sysinc, lib)):
+                        os.symlink(src, os.path.join(sysinc, lib))
+                extra += ["-isystem", sysinc]
+            build_cubeide.build(cls.project, cls.build, extra=extra, kind=spec.get("build"),
                                 optimization="project" if cls.example in PROJECTS else "-Os")
         # A new example has no reference yet: this run records one next to the build for review
         # (test_expected_file_is_committed fails until it is copied into tests/integration).
@@ -157,9 +173,16 @@ class Example(unittest.TestCase):
             # Known over-estimates of the #include mode (it cannot evaluate #if), listed with their reason in
             # examples.json under "estimate_extra". Only an extra component is tolerated, never a missing one.
             extra = self.spec.get("estimate_extra", {})
+            # Libraries read from outside the project (TNC4: Boost in /usr/include) are only visible through
+            # the .d files: listed under "outside_dependencies", their absence here is expected.
+            outside = self.spec.get("outside_dependencies", {})
             tolerated = ["reported as linked but nothing of it ships: " + n for n in extra] + [
                 "expected {}=None, got ".format(n) for n in extra]
-            errors = [e for e in errors if not any(e.startswith(t) for t in tolerated)]
+
+            def expected_gap(e):
+                return any(e.startswith(t) for t in tolerated) or any(
+                    e.startswith("expected {}=".format(n)) and e.endswith(", got None") for n in outside)
+            errors = [e for e in errors if not expected_gap(e)]
         self.assertEqual(errors, [], "\n" + "\n".join(errors))
 
     def test_sbom_matches_binary_with_depfiles(self):
@@ -204,10 +227,10 @@ class Example(unittest.TestCase):
             with self.subTest(component=c["name"]):
                 p = props(c)
                 if c.get("version") and c.get("purl"):
-                    # pkg:github purls carry the release tag, which may have a v/V prefix (V10.3.1, v1.8.6)
+                    # pkg:github / pkg:bitbucket purls carry the release tag, which may have a prefix of letters:
+                    # V10.3.1, v1.8.6, boost-1.83.0
                     tag = c["purl"].rpartition("@")[2]
-                    self.assertEqual(tag[1:] if tag[:1] in "vV" and tag[1:] == c["version"] else tag,
-                                     c["version"], c["purl"])
+                    self.assertRegex(tag, r"^[A-Za-z]*-?" + re.escape(c["version"]) + "$", c["purl"])
                 if p.get("fwsbom:kind") == ["package"]:
                     continue
                 self.assertEqual(p.get("fwsbom:linked"), ["true"], "--linked-only kept an unlinked component")

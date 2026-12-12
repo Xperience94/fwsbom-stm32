@@ -1,0 +1,12 @@
+{
+  "BSP lan8742": "",
+  "CMSIS-Core": "5.1",
+  "FatFs": "R0.12c",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32 USB Device Library": "",
+  "STM32F4xx CMSIS Device": "2.6.8",
+  "STM32F4xx HAL Driver": "1.8.1",
+  "libgcc": "",
+  "lwIP": "2.1.2",
+  "newlib": ""
+}

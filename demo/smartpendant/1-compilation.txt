@@ -4,5 +4,5 @@ Optimisation (celle du projet) : -O0
 Dossiers sources déclarés : Application, DevCore, Startup, Src, Middlewares, Drivers
 158 fichiers compilés, édition de liens faite : firmware.elf, firmware.map, 158 fichiers .d
    text	   data	    bss	    dec	    hex	filename
- 375600	    888	 129944	 506432	  7ba40	/home/runner/work/fwsbom-stm32/fwsbom-stm32/build-demo/smartpendant/firmware.elf
+ 375600	    888	 129944	 506432	  7ba40	firmware.elf
 

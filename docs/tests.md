@@ -4,8 +4,8 @@ fwsbom-stm32 est testé à deux niveaux :
 
 | Niveau | Où | Ce qu'il vérifie | Durée |
 |---|---|---|---|
-| Tests unitaires (49) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
-| Tests d'intégration (40 exemples de ST + 6 projets d'utilisateurs, × 10 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
+| Tests unitaires (52) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
+| Tests d'intégration (40 exemples de ST + 9 projets d'utilisateurs, × 10 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
 
 Les tests unitaires ne peuvent pas voir qu'un composant est oublié dans un vrai projet : leurs arborescences
 sont inventées. Les tests d'intégration, si : sur les exemples de ST, et sur de vrais projets d'utilisateurs
@@ -155,7 +155,9 @@ Ce qui change par rapport aux exemples de ST :
 - les développeurs ajoutent leurs propres bibliothèques n'importe où (`Lib/littlefs`, `Lib/CherryUSB`,
   `Drivers/Dhara`) et leur propre code dans `Drivers/` ;
 - quatre façons de construire : STM32CubeIDE, SW4STM32, Atollic TrueSTUDIO et CMake (CubeMX ≥ 6.11) ; du C++ ;
-  le niveau d'optimisation du projet (sa première configuration, en général Debug).
+  le niveau d'optimisation du projet (sa première configuration, en général Debug) ;
+- ce que le poste du développeur fournissait sans que le dépôt le dise : un système de fichiers insensible à
+  la casse, des bibliothèques installées dans `/usr/include`, une chaîne de compilation d'une autre époque.
 
 | Projet | Dépôt | MCU, outil | Package (`.ioc`) | Code tiers placé | Composants (hors HAL, CMSIS Device, newlib) |
 |---|---|---|---|---|---|
@@ -165,14 +167,11 @@ Ce qui change par rapport aux exemples de ST :
 | `USER_ThreadX_Blinky_H563` — Tutoriel ThreadX | [PRTechTalk/STM32](https://github.com/PRTechTalk/STM32/tree/99fa9e6b3c9a/1_ThreadX_Blinky) | Cortex-M33, STM32CubeIDE | FW_H5 1.2.0 | 14,1 ko, 65 fichiers | CMSIS-Core 5.6, Eclipse ThreadX 6.2.0 |
 | `USER_QSPI_FatFs_MSC_F746` — Clé USB sur flash QSPI : FatFs, USB Device MSC | [SergeyLadanov/STM32F746-DISCO_QSPI_FATFS_USB-MSC](https://github.com/SergeyLadanov/STM32F746-DISCO_QSPI_FATFS_USB-MSC/tree/67cb3fec1ef9) | Cortex-M7, STM32CubeIDE | FW_F7 1.16.2 | 56,2 ko, 76 fichiers | CMSIS-Core 5.1, Dhara, FatFs R0.12c, STM32 USB Device Library |
 | `USER_PocketTrustee_L443` — Coffre de clés matériel : FreeRTOS | [PocketTrustee/PocketTrustee](https://github.com/PocketTrustee/PocketTrustee/tree/6fccec6ce153) | Cortex-M4F, CMake (STM32CubeMX) | FW_L4 1.18.2 | 51,0 ko, 184 fichiers | CMSIS-Core 5.3, CherryUSB 1.5.2, FreeRTOS-Kernel 10.3.1, STM32 Cryptographic Library 4.0.3, littlefs 2.11 |
+| `USER_MESC_F407` — Contrôleur de moteur MESC, carte DASH : FreeRTOS, lwIP, FatFs, USB Device | [davidmolony/MESC_Firmware](https://github.com/davidmolony/MESC_Firmware/tree/b28d97433e24/DASH_F407VET6) | Cortex-M4F, STM32CubeIDE | FW_F4 1.27.1 | 189,0 ko, 226 fichiers | BSP lan8742, CMSIS-Core 5.1, FatFs R0.12c, FreeRTOS-Kernel 10.3.1, lwIP 2.1.2, STM32 USB Device Library |
+| `USER_TNC4_L4P5` — Modem radio amateur TNC4 : FreeRTOS, USB Device, DSP, C++ | [mobilinkd/tnc4-firmware](https://github.com/mobilinkd/tnc4-firmware/tree/5385cc75c6dc) | Cortex-M4F, CMake (STM32CubeMX) | FW_L4 1.18.0 | 64,7 ko, 1 905 fichiers | Blaze 3.8, Boost 1.83.0, CMSIS-Core 5.3, CMSIS-DSP 1.5.3, FreeRTOS-Kernel 10.3.1, STM32 USB Device Library, libstdc++ |
+| `USER_LwIP_FreeRTOS_F429` — Serveur lwIP + FreeRTOS, NUCLEO-F429ZI | [DutchEngineer/STM32F429_NUCLEO_LWIP_FREERTOS](https://github.com/DutchEngineer/STM32F429_NUCLEO_LWIP_FREERTOS/tree/7f0a6826397d) | Cortex-M4F, TrueSTUDIO, GCC 7.3 | FW_F4 1.14.0 | 91,1 ko, 137 fichiers | CMSIS-Core 4.30, FreeRTOS-Kernel 8.2.3, lwIP 1.5.0 |
 
-| Projet | Dépôt | Raison |
-|---|---|---|
-| `USER_MESC_F407` | [davidmolony/MESC_Firmware](https://github.com/davidmolony/MESC_Firmware/tree/b28d97433e24/DASH_F407VET6) | le code inclut « DASH/MESCinterface.h » alors que le dossier s'appelle « Dash » : le projet ne compile que sur un système de fichiers insensible à la casse (Windows) |
-| `USER_LwIP_FreeRTOS_F429` | [DutchEngineer/STM32F429_NUCLEO_LWIP_FREERTOS](https://github.com/DutchEngineer/STM32F429_NUCLEO_LWIP_FREERTOS/tree/7f0a6826397d) | le lwIP du package F4 1.14.0 ne compile plus avec le newlib 4.x des chaînes actuelles : lwip_select y voit deux types fd_set différents (celui de lwIP et celui de newlib) |
-| `USER_TNC4_L4P5` | [mobilinkd/tnc4-firmware](https://github.com/mobilinkd/tnc4-firmware/tree/5385cc75c6dc) | le projet attend les en-têtes Boost (boost/intrusive) installés sur le poste du développeur : ils ne sont pas dans le dépôt |
-
-Les 6 projets actifs représentent 410 ko de code tiers dans les binaires, couvert à **100 %** par le SBOM.
+Les 9 projets représentent 755 ko de code tiers dans les binaires, couvert à **100 %** par le SBOM.
 Pour les deux dont le package a un SBOM publié par ST (L4 1.18.2, F4 1.28.3), les versions comparables
 (HAL, FreeRTOS) concordent avec lui.
 
@@ -183,7 +182,23 @@ Pour les deux dont le package a un SBOM publié par ST (L4 1.18.2, F4 1.28.3), l
   pilotes de carte de l'auteur rangés dans `Drivers/Board` (LCR) ;
 - `cflags` : une option de compilation propre au projet, sans effet sur les composants. Cas : LCR définit des
   fonctions `inline` C99 sans définition externe, que GCC 13 n'intègre plus ; `-fgnu89-inline` rétablit
-  l'ancien comportement.
+  l'ancien comportement ;
+- `case_aliases` : un lien symbolique qui reproduit sous Linux un système de fichiers insensible à la casse.
+  Cas : MESC inclut « DASH/MESCinterface.h » alors que le dossier s'appelle « Dash » ; sous Windows, où
+  l'auteur compile, c'est le même dossier ;
+- `compiler` : la chaîne de compilation de l'époque du projet, parmi celles de la section `compilers` (URL et
+  empreinte SHA-256). Cas : le lwIP du package F4 1.14.0 (F429) ne compile pas avec le newlib 4.x des chaînes
+  actuelles (`lwip_select` y voit deux types `fd_set`) ; il est compilé avec la GNU Arm Embedded 7-2018-q2
+  (GCC 7.3, newlib 3.0), celle de TrueSTUDIO 9. Arm ne publie pour cette archive qu'un MD5 : le SHA-256
+  d'`examples.json` a été calculé au premier téléchargement, dont le MD5 (`299ebd3f…`) est celui d'Arm ;
+- `system_headers`, `apt`, `header_downloads` : des bibliothèques d'en-têtes que le développeur a installées
+  sur son poste, hors du dépôt. Cas : TNC4 utilise **Boost** (`/usr/include/boost`, installé par la CI avec le
+  paquet `libboost-dev`) et **Blaze** (lien `blaze/blaze -> /usr/include/blaze` dans le dépôt ; pas de paquet
+  Ubuntu : `fetch_cube.py` télécharge l'archive officielle `blaze-3.8.tar.gz`, vérifie son SHA-256 et la
+  range dans `cube/USER_TNC4_L4P5.headers/`, hors du projet). La suite ne donne au compilateur que ces
+  dossiers, pas tout `/usr/include` ;
+- `outside_dependencies` : les composants lus hors du projet. fwsbom les trouve grâce aux fichiers `.d` ; en
+  estimation par `#include`, il ne peut pas les voir, et la suite le tolère pour eux seuls.
 
 ### Les tests, pour chaque exemple
 
@@ -227,6 +242,10 @@ Chacun a été corrigé dans fwsbom et a reçu son test unitaire.
 | Projet utilisateur (LCR, F3 1.10) | **CMSIS-Core 4.30** non détecté : pas de `cmsis_version.h` avant CMSIS 5.1, la version est dans `core_cm4.h` | 0.4.0+stm32.8 |
 | Projet utilisateur (PocketTrustee) | Bibliothèque crypto de ST (X-CUBE-CRYPTOLIB 4.0.3) listée sous le nom de son archive `libSTM32Cryptographic_CM4.a` | 0.4.0+stm32.8 |
 | Démo (SmartPendant) et projets C++ | `libstdc++` (bibliothèque C++ de GCC) liée au binaire mais absente du SBOM | 0.4.0+stm32.9 |
+| Projet utilisateur (MESC) | Pilote du PHY Ethernet `lan8742` copié par CubeMX sans ses release notes dans `Drivers/BSP/Components` : absent du SBOM. Un composant BSP d'ST sans release notes est maintenant listé sans version | 0.4.0+stm32.10 |
+| Projet utilisateur (TNC4) | Bibliothèques d'en-têtes C++ prises **hors du projet** (Boost dans `/usr/include`, Blaze) : invisibles. fwsbom remonte maintenant depuis chaque fichier lu hors du projet (fichiers `.d`) jusqu'au fichier de version de la bibliothèque. Boost et Blaze sont détectés | 0.4.0+stm32.10 |
+| Projet utilisateur (TNC4) | **CMSIS-DSP** livrée en archive (`libarm_cortexM4lf_math.a`) listée sous le nom de l'archive, sans version, et `arm_math.h` dans aucun composant. Version lue dans `arm_math.h` (1.5.3) | 0.4.0+stm32.10 |
+| Projet utilisateur (TNC4) | Constructeur : le binaire `tnc4-firmware.elf` écarté parce que son nom finit par `firmware.elf`, le nom de la copie de travail | 0.4.0+stm32.10 |
 | G5 | Packages STM32Cube 2 non reconnus : HAL2 (`HAL_VERSION_MAIN`), packs `.pdsc`, `part_drivers/`, release notes sans « V » (`2.1.1 / 13-March-2026`) où seule la version d'IAR (`V9.60.3`) était lue, version du package dans le `sbom_cdx.json` de ST | 0.4.0+stm32.7 |
 
 ### Le constructeur (`tools/ci/build_cubeide.py`)
@@ -282,16 +301,20 @@ toute la suite l'est. `fetch_cube.py` accepte plusieurs exemples d'un même pack
 | `FWSBOM_CUBE` | Dossier qui contient les packages (`cube/F4`, `cube/H7`…) | `cube` |
 | `FWSBOM_BUILD` | Dossier des compilations (réutilisées d'un lancement à l'autre) | `build-integration` |
 | `FWSBOM_UPDATE=1` | Réécrire les fichiers de référence à partir de ce lancement | non |
+| `FWSBOM_SYSTEM_INCLUDE` | Où prendre les `system_headers` d'un projet (Boost pour TNC4) quand ils ne sont pas dans `/usr/include` | `/usr/include` |
 
 Pour recompiler, supprimer `build-integration/<exemple>/`. Un projet utilisateur se récupère de la même
-façon : `python3 tools/ci/fetch_cube.py cube USER_SmartPendant_F411`.
+façon : `python3 tools/ci/fetch_cube.py cube USER_SmartPendant_F411`. Pour un projet qui demande une autre
+chaîne (`compiler`), mettre celle-ci en tête du `PATH` ; pour TNC4, installer Boost (`libboost-dev`) ou
+pointer `FWSBOM_SYSTEM_INCLUDE` vers un dossier qui contient `boost/`.
 
 ### Dans la CI GitHub
 
 Dans [`.github/workflows/test.yml`](../.github/workflows/test.yml), le job `examples` lit
 `tests/integration/examples.json` et en fait la matrice du job `stm32-integration` : un job par exemple
-actif, en parallèle (`stm32 F4_SSL_Server`, `stm32 H7_SSL_Server`…). Chaque package récupéré est mis en
-cache. Pour chaque exemple, la page du run propose en téléchargement (« Artifacts ») le SBOM CycloneDX, le
+actif, en parallèle (`stm32 F4_SSL_Server`, `stm32 H7_SSL_Server`…), avec la chaîne de compilation
+demandée par l'exemple (`compiler`, Arm GNU Toolchain 13.3 par défaut, empreinte vérifiée) et ses paquets
+système (`apt`). Chaque package récupéré et chaque chaîne sont mis en cache. Pour chaque exemple, la page du run propose en téléchargement (« Artifacts ») le SBOM CycloneDX, le
 fichier `.map` et, pour un nouvel exemple, la référence générée.
 
 Le journal affiche une ligne de bilan par mode :
@@ -337,7 +360,8 @@ python -m unittest discover -s tests -v
   LTO, chemin relatif, version corrective du package, release notes en minuscule, macro de version
   périmée, USBX/FileX/LevelX, USB-PD, WPAN/BLE, LoRaWAN, `Utilities` imbriqués ou sans release notes,
   fichiers UTF-16, familles à un seul `x`, OpenAMP, composant sans code, en-têtes système, arborescence
-  STM32Cube 2, version FreeRTOS de l'en-tête…).
+  STM32Cube 2, version FreeRTOS de l'en-tête, pilote BSP sans release notes, bibliothèques d'en-têtes hors
+  du projet (Boost, Blaze), CMSIS-DSP précompilée…).
 
 Ils tournent dans la CI sur Linux et Windows, avec Python 3.10 et 3.13.
 
@@ -346,7 +370,6 @@ Ils tournent dans la CI sur Linux et Windows, avec Python 3.10 et 3.13.
 - STM32V8 (pas de package public) et la partie Linux des MPU.
 - Pour les familles à deux images, une seule des deux est compilée ; les projets double cœur (H745/H747,
   WL55 double cœur, MP1 Cortex-A7) ne sont testés que par leur partie Cortex-M seule.
-- 3 projets d'utilisateurs ne compilent pas en dehors de leur environnement d'origine (voir plus haut) ; les
-  projets Keil ou IAR (`.map` d'un autre éditeur de liens) ne sont pas pris en charge.
+- Les projets Keil ou IAR (`.map` d'un autre éditeur de liens) ne sont pas pris en charge.
 - La LTO n'est testée qu'avec un `.map` simulé.
 - `--scan` n'est testé qu'avec des réponses NVD simulées.

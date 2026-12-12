@@ -13,6 +13,8 @@ CUBE=${CUBE:-$REPO/cube}
 BUILD=${BUILD:-$REPO/build-demo/smartpendant}
 NAME=USER_SmartPendant_F411
 mkdir -p "$OUT" "$BUILD"
+OUT=$(cd "$OUT" && pwd)
+cd "$REPO"  # the outputs name paths relative to the repository, wherever it sits
 
 echo "== 1. Récupération du projet (dépôt GitHub, commit figé dans tests/integration/examples.json)"
 python3 "$REPO/tools/ci/fetch_cube.py" "$CUBE" "$NAME"
@@ -32,7 +34,7 @@ print("Dossiers sources déclarés :", ", ".join(build_cubeide.source_folders(pr
 n = build_cubeide.build(project, build, optimization="project")
 d = sum(1 for _, _, fs in os.walk(build) for f in fs if f.endswith(".d"))
 print("{} fichiers compilés, édition de liens faite : firmware.elf, firmware.map, {} fichiers .d".format(n, d))
-size = subprocess.run(["arm-none-eabi-size", os.path.join(build, "firmware.elf")], capture_output=True, text=True)
+size = subprocess.run(["arm-none-eabi-size", "firmware.elf"], cwd=build, capture_output=True, text=True)
 print(size.stdout)
 PY
 cat "$OUT/1-compilation.txt"
@@ -68,3 +70,6 @@ echo "== 6. Recherche des failles connues (NVD)"
 python3 -m fwsbom "$PROJECT" --map "$BUILD/firmware.map" --linked-only --scan \
     -o "$OUT/sbom-avec-failles.cdx.json" 2> "$OUT/5-failles.txt" || true
 cat "$OUT/5-failles.txt"
+
+echo "== 7. Le résumé lisible, celui de la page du run dans la CI : $OUT/resume.md"
+python3 "$HERE/ci_summary.py" "$OUT" > "$OUT/resume.md"

@@ -8,6 +8,7 @@ regexes that pull the version out of that file. Embedded projects rarely use a
 package manager, so the version string inside the vendored headers is usually
 the only reliable source of truth.
 """
+import glob
 import json
 import os
 import re
@@ -178,6 +179,25 @@ def _unversioned(_text):
     return ""
 
 
+def _boost(text):
+    # boost/version.hpp: #define BOOST_VERSION 108300 -> 1.83.0
+    m = re.search(r"#\s*define\s+BOOST_VERSION\s+(\d+)", text)
+    if not m:
+        return None
+    n = int(m.group(1))
+    return "{}.{}.{}".format(n // 100000, n // 100 % 1000, n % 100)
+
+
+def _blaze(text):
+    # blaze/system/Version.h: BLAZE_MAJOR_VERSION 3, BLAZE_MINOR_VERSION 8, BLAZE_PATCH_VERSION 0 -> "3.8", the
+    # way Blaze names its releases (tag v3.8). Note: the v3.8.1 and v3.8.2 releases still say 3.9.0 there.
+    parts = [re.search(r"#\s*define\s+BLAZE_{}_VERSION\s+(\d+)".format(k), text) for k in ("MAJOR", "MINOR", "PATCH")]
+    if not (parts[0] and parts[1]):
+        return None
+    v = "{}.{}".format(parts[0].group(1), parts[1].group(1))
+    return v + "." + parts[2].group(1) if parts[2] and parts[2].group(1) != "0" else v
+
+
 def _cmsis_core_legacy(text):
     num = r"\(?\s*(0x[0-9A-Fa-f]+|\d+)U?\s*\)?\s"
     main = re.search(r"#\s*define\s+__CM\w*_CMSIS_VERSION_MAIN\s+" + num, text)
@@ -250,6 +270,11 @@ DETECTORS = [
     *[Detector("CMSIS-Core", "Arm", core, _cmsis_core_legacy, root_levels=2, license="Apache-2.0",
                purl="pkg:generic/cmsis-core@{v}", header_only=True)
       for core in ("core_cm0.h", "core_cm0plus.h", "core_cm3.h", "core_cm4.h", "core_cm7.h")],
+    # CMSIS-DSP: Inc/arm_math.h ("@version V1.5.3") next to Lib/libarm_cortexM4lf_math.a in STM32CubeMX projects
+    # (Middlewares/ST/ARM/DSP), Drivers/CMSIS/DSP in the packages. The prebuilt library was listed on its own,
+    # without a version, and arm_math.h was in no component.
+    Detector("CMSIS-DSP", "Arm", "arm_math.h", _regex(r"CMSIS[ -]DSP[\s\S]{0,400}?@version\s+V?(\d+\.\d+\.\d+)"),
+             root_levels=2, license="Apache-2.0", purl="pkg:generic/arm/cmsis-dsp@{v}"),
     Detector("FreeRTOS-Plus-TCP", "Amazon / FreeRTOS", "FreeRTOS_IP.h",
              _string_define("ipFR_TCP_VERSION_NUMBER", "V"),
              root_levels=3, license="MIT",
@@ -313,6 +338,15 @@ DETECTORS = [
     Detector("STM32 USB Host Library", "STMicroelectronics", "usbh_core.c", _st_unversioned,
              root_levels=3, license="SLA0044 / Apache-2.0 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usb-host"),
+    # Header-only C++ library, often taken from the developer's machine (/usr/include/boost) rather than the
+    # project tree: see detect_outside().
+    Detector("Boost", "Boost.org", "version.hpp", _boost, root_levels=1, license="BSL-1.0",
+             purl="pkg:github/boostorg/boost@boost-{v}", cpe=("cpe:2.3:a:boost:boost:{v}:*:*:*:*:*:*:*",),
+             path_hint="/boost/version.hpp", header_only=True),
+    # Header-only C++ math library (TNC4's Kalman filter), installed on the developer's machine like Boost.
+    # No CPE: NVD has no entry for it, so the component is reported as "not checkable".
+    Detector("Blaze", "Klaus Iglberger", "Version.h", _blaze, root_levels=2, license="BSD-3-Clause",
+             purl="pkg:bitbucket/blaze-lib/blaze@v{v}", path_hint="/blaze/system/version.h", header_only=True),
     Detector("CherryUSB", "sakumisu / cherry-embedded", "usb_version.h",
              _string_define("CHERRYUSB_VERSION_STR", "v"), root_levels=2, license="Apache-2.0",
              purl="pkg:github/cherry-embedded/CherryUSB@v{v}"),
@@ -428,6 +462,10 @@ def _st_module(path, fname):
         version = _st_release_notes(_read(path))
     elif where == "drivers/bsp" and fname.lower().endswith(".h"):
         version = _family_version(_read(path), r"_*\w+?_BSP_VERSION")
+    elif where == "drivers/bsp/components" and fname.lower().endswith(".c"):
+        # CubeMX copies the component driver a project uses (LWIP: Drivers/BSP/Components/lan8742) without its
+        # release notes: listed without a version when the file is ST's, rather than left out.
+        version = _st_unversioned(_read(path, 4_000))
     elif where == "utilities" and m and fname.lower().endswith(".c") and "/generated/" not in low:
         # (generated/: STM32CubeMX2 writes the project's own glue for a utility there, not the utility)
         # A utility with code but no release notes (STM32CubeMP2 Utilities/CoproSync, ResourcesManager):
@@ -474,6 +512,46 @@ def _read(path, limit=200_000):
     else:
         text = raw.decode("utf-8-sig", errors="replace")
     return text[:limit].replace("\r\n", "\n").replace("\r", "\n")
+
+
+# The compiler's own headers: newlib and GCC's include folders of an arm-none-eabi toolchain
+_TOOLCHAIN_DIR = re.compile(r"[/\\](arm-none-eabi|gcc)[/\\]", re.I)
+
+
+def detect_outside(root: str, files) -> List[Tuple[Component, str]]:
+    """Components a build read from outside the project tree: files are the compiler's .d inputs. Above each
+    file outside root (and not in the toolchain), look for the marker of a detector that names its path
+    (boost/version.hpp), then detect in that folder. Returns (component, one of its files the build read)."""
+    real_root = os.path.realpath(root)
+    outside = {}  # real path -> path as given
+    for f in files:
+        real = os.path.realpath(f)
+        if real != real_root and not real.startswith(real_root + os.sep) and not _TOOLCHAIN_DIR.search(real):
+            outside[real] = f
+    hinted = [d for d in DETECTORS if d.path_hint]
+    tops, seen = set(), set()
+    for real in outside:
+        d = os.path.dirname(real)
+        for _ in range(6):
+            if d in seen or os.path.dirname(d) == d:
+                break
+            seen.add(d)
+            for det in hinted:
+                # d as the library's folder: its marker root_levels - 1 folders down (blaze/system/Version.h)
+                for marker in glob.glob(os.path.join(glob.escape(d), *["*"] * (det.root_levels - 1), det.marker)):
+                    if os.path.isfile(marker) and det.path_hint in marker.replace("\\", "/").lower():
+                        tops.add(d)
+            d = os.path.dirname(d)
+    out = []
+    for top in sorted(tops):
+        for c in detect(top):
+            croot = os.path.realpath(c.root)
+            read = next((outside[r] for r in sorted(outside) if r == croot or r.startswith(croot + os.sep)), None)
+            if read is None or not (croot == top or croot.startswith(top + os.sep)):
+                continue
+            c.evidence = [os.path.join(top, e).replace("\\", "/") for e in c.evidence]
+            out.append((c, read))
+    return out
 
 
 def _up(path, levels):

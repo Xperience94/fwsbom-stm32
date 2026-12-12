@@ -1,0 +1,13 @@
+{
+  "Blaze": "3.8",
+  "Boost": "1.83.0",
+  "CMSIS-Core": "5.3",
+  "CMSIS-DSP": "1.5.3",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32 USB Device Library": "",
+  "STM32L4xx CMSIS Device": "1.7.3",
+  "STM32L4xx HAL Driver": "1.13.4",
+  "libgcc": "",
+  "libstdc++": "",
+  "newlib": ""
+}

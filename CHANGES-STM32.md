@@ -40,6 +40,9 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | (0.4.0+stm32.7) Une pile USB tierce (CherryUSB) prise pour la bibliothèque USB de ST, à cause de son fichier `usbd_core.c` | Les détecteurs de repli de ST exigent la mention « STMicroelectronics ». Corrigé dans 0.4.0+stm32.8 |
 | (0.4.0+stm32.7) CMSIS-Core 4.x (sans `cmsis_version.h`) non détecté | Version lue dans `core_cmX.h`. Corrigé dans 0.4.0+stm32.8 |
 | (0.4.0+stm32.8) Projets C++ : `libstdc++` liée au binaire mais absente du SBOM (vu dans la démo SmartPendant) | Déclarée, avec la version de GCC de libgcc. Corrigé dans 0.4.0+stm32.9 |
+| (0.4.0+stm32.9) Pilote BSP copié par CubeMX sans ses release notes (`Drivers/BSP/Components/lan8742`, projet MESC) absent du SBOM | Listé sans version quand le fichier est d'ST. Corrigé dans 0.4.0+stm32.10 |
+| (0.4.0+stm32.9) Bibliothèques d'en-têtes lues hors du projet (Boost dans `/usr/include`, Blaze ; projet TNC4) absentes du SBOM | Trouvées par les fichiers `.d`, en remontant jusqu'au fichier de version. Corrigé dans 0.4.0+stm32.10 |
+| (0.4.0+stm32.9) CMSIS-DSP précompilée listée sous le nom de son archive (`libarm_cortexM4lf_math.a`), sans version | Composant CMSIS-DSP, version lue dans `arm_math.h`. Corrigé dans 0.4.0+stm32.10 |
 
 ## Ajouts
 
@@ -53,7 +56,9 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 - Piles sans fil de ST : `STM32_WPAN` (WB, WBA), `STM32_BLE` (WB0), LoRaWAN et SubGHz_Phy (WL).
 - OpenAMP et libmetal (coprocesseurs des MPU), intégration OpenAMP de ST, Sigfox (WL).
 - CherryUSB, Dhara, bibliothèque cryptographique de ST (X-CUBE-CRYPTOLIB) ; CMSIS-Core 4.x ; libstdc++.
+- CMSIS-DSP ; Boost et Blaze, y compris installés hors du projet (vus par les fichiers `.d`).
 - `demo/` : démo complète sur un vrai projet (SmartPendant) et script `explain_sbom.py` qui affiche chaque étape de fwsbom.
+- `docs/tutoriel-sbom.md` : tutoriel sur les SBOM (définition, lecture champ par champ, production, tri des failles). `demo/ci_summary.py` écrit le résumé lisible de la démo, affiché sur la page de chaque run de la CI.
 - Packages STM32Cube 2 (STM32G5) : HAL2, DFP, packs CMSIS de ST (`.pdsc`) pour les composants sans autre source de version, `part_drivers/`, version du package lue dans le `sbom_cdx.json` de ST.
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.

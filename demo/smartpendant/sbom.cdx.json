@@ -1,16 +1,16 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:0599a5a1-9b9b-4a82-ac2f-13fb0fe3d622",
+  "serialNumber": "urn:uuid:f9a11dd5-c31f-4cf7-93be-d0e7056f44fe",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-12T10:46:32+00:00",
+    "timestamp": "2026-12-12T13:33:59+00:00",
     "tools": {
       "components": [
         {
           "type": "application",
           "name": "fwsbom",
-          "version": "0.4.0+stm32.9",
+          "version": "0.4.0+stm32.10",
           "supplier": {
             "name": "Chen Embedded Software LLC"
           }
