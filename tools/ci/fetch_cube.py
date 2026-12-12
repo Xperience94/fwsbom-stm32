@@ -8,6 +8,7 @@ the ones their .project / .cproject or CMake files reference, plus CMSIS, the HA
 components (BSP drivers #include component headers that the project files never name).
 
 usage: fetch_cube.py DEST EXAMPLE [EXAMPLE...]     (all examples must belong to the same package)
+       fetch_cube.py DEST PROJECT                   (a user project of examples.json "projects")
        DEST/<package id> receives the package, e.g. cube/H7
 """
 import configparser
@@ -63,10 +64,32 @@ def submodules(dest):
     return [cp[s]["path"] for s in cp.sections() if "path" in cp[s]]
 
 
+def fetch_project(dest_root, name, spec):
+    """A user's STM32CubeMX project from GitHub (tests/integration/examples.json "projects"), at the pinned
+    commit, into DEST/<name>, with its submodules: the whole repository, since projects reach outside their
+    own folder (MESC: ../TTerm) and pull libraries in as submodules (SmartPendant: DevCore)."""
+    dest = os.path.join(dest_root, name)
+    if os.path.isdir(os.path.join(dest, ".git")):
+        return
+    os.makedirs(dest)
+    git("init", "--quiet", cwd=dest)
+    git("remote", "add", "origin", "https://github.com/{}.git".format(spec["repo"]), cwd=dest)
+    git("fetch", "--quiet", "--depth", "1", "origin", spec["commit"], cwd=dest)
+    git("checkout", "--quiet", "FETCH_HEAD", cwd=dest)
+    if os.path.isfile(os.path.join(dest, ".gitmodules")):
+        git("submodule", "update", "--init", "--recursive", "--depth", "1", "--jobs", "8", cwd=dest)
+    print("{}: {}@{}".format(name, spec["repo"], spec["commit"][:12]), file=sys.stderr)
+
+
 def main(argv):
     dest_root, names = argv[0], argv[1:]
     with open(CONFIG, encoding="utf-8") as fh:
         config = json.load(fh)
+    projects = config.get("projects", {})
+    if any(n in projects for n in names):
+        for n in names:
+            fetch_project(dest_root, n, projects[n])
+        return 0
     examples = [config["examples"][n] for n in names]
     pkg_ids = {e["package"] for e in examples}
     if len(pkg_ids) != 1:

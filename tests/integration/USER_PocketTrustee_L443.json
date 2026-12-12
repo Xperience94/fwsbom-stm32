@@ -1,0 +1,11 @@
+{
+  "CMSIS-Core": "5.3",
+  "CherryUSB": "1.5.2",
+  "FreeRTOS-Kernel": "10.3.1",
+  "STM32 Cryptographic Library": "4.0.3",
+  "STM32L4xx CMSIS Device": "1.7.5",
+  "STM32L4xx HAL Driver": "1.13.6",
+  "libgcc": "",
+  "littlefs": "2.11",
+  "newlib": ""
+}

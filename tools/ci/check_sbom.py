@@ -27,9 +27,18 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from fwsbom import cli, detectors  # noqa: E402
 
-# Vendor code = every top-level folder of the package except the example projects and documentation:
-# Drivers/, Middlewares/, Utilities/ (STM32Cube), arch/, middleware/, part_drivers/, stm32g5xx_*/ (STM32Cube 2).
+# Vendor code: Drivers/, Middlewares/, Utilities/ in an STM32Cube package or an STM32CubeMX user project (whose
+# Core/, USB_DEVICE/, LWIP/, FATFS/... are the user's generated code); in an STM32Cube 2 package, every
+# top-level folder but the examples and documentation (arch/, middleware/, part_drivers/, stm32g5xx_*/...).
+CLASSIC_VENDOR = ("Drivers", "Middlewares", "Utilities")
 NOT_VENDOR = {"Projects", "examples", "Documentation", "_htmresc", ".git", ".github"}
+
+
+def vendor_dirs(package):
+    top = [d for d in os.listdir(package) if os.path.isdir(os.path.join(package, d))]
+    if "Drivers" in top:
+        return [os.path.join(package, d) for d in CLASSIC_VENDOR if d in top]
+    return [os.path.join(package, d) for d in top if d not in NOT_VENDOR]
 TOOLCHAIN_VERSIONED = {"newlib", "libgcc"}  # version follows the compiler installed on the runner
 
 
@@ -55,13 +64,20 @@ def main(argv):
     return status
 
 
-def check(package, build, expected_path, deps="auto", update=False):
-    """Returns {"errors": [...], "got": {name: version}, "summary": str}. update: rewrite expected_path first."""
+def check(package, build, expected_path, deps="auto", update=False, unidentified=()):
+    """Returns {"errors": [...], "got": {name: version}, "summary": str}. update: rewrite expected_path first.
+    unidentified: folders (relative to package) of third-party code no detector can name (a driver someone
+    copied into a user project's Drivers/): left out of the check, fwsbom lists their objects as unattributed."""
     package, build, expected_path = (os.path.realpath(a) for a in (package, build, expected_path))
-    vendor = [os.path.join(package, v) for v in os.listdir(package)
-              if v not in NOT_VENDOR and os.path.isdir(os.path.join(package, v))]
+    skipped = [os.path.realpath(os.path.join(package, u)) for u in unidentified]
     comps, link = cli._apply_map(package, os.path.join(build, "firmware.map"), detectors.detect(package),
                                  depfiles=deps)
+    # Vendor code: the vendor folders, plus wherever a detected component sits (a user project's Lib/littlefs)
+    vendor = vendor_dirs(package) + [os.path.realpath(c.root) for c in comps
+                                     if c.kind == "source" and under(os.path.realpath(c.root), package)]
+
+    def is_vendor(path):
+        return any(under(path, v) for v in vendor) and not any(under(path, s) for s in skipped)
     linked = [c for c in comps if c.linked and c.kind == "source"]
     roots = {c.name: os.path.realpath(c.root) for c in linked}
     # CMSIS ships template .c files meant to be copied into the project: it is still a header library.
@@ -82,7 +98,7 @@ def check(package, build, expected_path, deps="auto", update=False):
         if len(fields) < 4 or not loc:
             continue
         path = os.path.realpath(loc.rsplit(":", 1)[0])
-        if any(under(path, v) for v in vendor):
+        if is_vendor(path):
             used[path] = used.get(path, 0) + int(fields[1], 16)
     for d, _, files in os.walk(build):
         for f in files:
@@ -91,7 +107,7 @@ def check(package, build, expected_path, deps="auto", update=False):
                     tokens = fh.read().replace("\\\n", " ").split()
                 for n, tok in enumerate(tokens[2:]):  # [0] is the target, [1] the object's own source
                     path = os.path.realpath(os.path.join(build, tok))
-                    if any(under(path, v) for v in vendor):
+                    if is_vendor(path):
                         used.setdefault(path, 0)
                         if path.endswith((".c", ".s", ".S")):
                             included_code.add(path)

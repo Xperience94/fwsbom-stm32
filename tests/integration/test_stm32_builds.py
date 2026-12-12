@@ -11,9 +11,10 @@ One test class per example of examples.json. Each class builds the example once 
     schema, components, versions, purls, linkage properties, package and toolchain entries;
   * that a relative and an absolute package path give the same SBOM.
 
-Examples come from several STM32 families (F4, F7, G0, H7, L4, U5), each from its STM32Cube package.
-Needs arm-none-eabi-gcc on PATH and the packages fetched by tools/ci/fetch_cube.py. An example whose
-package is missing is skipped.
+Examples come from every STM32 family, each from its STM32Cube package ("examples" of examples.json), plus
+real STM32CubeMX user projects from GitHub ("projects": the project folder itself is the root fwsbom
+scans, as a user would run it). Needs arm-none-eabi-gcc on PATH and the packages or projects fetched by
+tools/ci/fetch_cube.py. An example that is not fetched is skipped.
 
     FWSBOM_CUBE=cube                    folder holding the packages, cube/F4, cube/H7... (default: cube)
     FWSBOM_EXAMPLES=F4_SSL_Server,...   only these examples (default: all)
@@ -43,8 +44,10 @@ CUBE = os.path.abspath(os.environ.get("FWSBOM_CUBE", os.path.join(REPO, "cube"))
 BUILD = os.path.abspath(os.environ.get("FWSBOM_BUILD", os.path.join(REPO, "build-integration")))
 UPDATE = os.environ.get("FWSBOM_UPDATE") == "1"
 # Examples marked "pending" in examples.json (not working yet, reason given there) only run when named.
+PROJECTS = CONFIG.get("projects", {})
+ALL = dict(CONFIG["examples"], **PROJECTS)
 SELECTED = [e for e in os.environ.get("FWSBOM_EXAMPLES", "").split(",") if e] or [
-    n for n, e in CONFIG["examples"].items() if "pending" not in e]
+    n for n, e in ALL.items() if "pending" not in e]
 TOOLCHAIN = check_sbom.TOOLCHAIN_VERSIONED
 
 NO_GCC = None if shutil.which("arm-none-eabi-gcc") else "arm-none-eabi-gcc not on PATH"
@@ -98,25 +101,32 @@ class Example(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        spec = CONFIG["examples"][cls.example]
-        cls.package_id = spec["package"]
-        cls.package = CONFIG["packages"][cls.package_id]
-        cls.root = os.path.join(CUBE, cls.package_id)
-        cls.project = os.path.join(cls.root, spec["project"])
+        cls.spec = spec = ALL[cls.example]
+        if cls.example in PROJECTS:  # a user project: its own folder is the root; package from its .ioc
+            cls.package = spec["package"]
+            checkout = os.path.join(CUBE, cls.example)
+            cls.root = os.path.normpath(os.path.join(checkout, spec.get("root", "")))
+            cls.project = os.path.normpath(os.path.join(checkout, spec.get("project", spec.get("root", ""))))
+        else:
+            cls.package = CONFIG["packages"][spec["package"]]
+            cls.root = os.path.join(CUBE, spec["package"])
+            cls.project = os.path.join(cls.root, spec["project"])
         if not any(os.path.isfile(os.path.join(cls.project, f)) for f in (".cproject", "CMakePresets.json")):
             raise unittest.SkipTest("{} not fetched (tools/ci/fetch_cube.py {} {})".format(
-                spec["project"], os.path.relpath(CUBE, REPO), cls.example))
+                cls.project, os.path.relpath(CUBE, REPO), cls.example))
         cls.build = os.path.join(BUILD, cls.example)
         cls.expected_path = os.path.join(HERE, cls.example + ".json")
         cls.map = os.path.join(cls.build, "firmware.map")
         if not os.path.isfile(cls.map):
-            build_cubeide.build(cls.project, cls.build)
+            build_cubeide.build(cls.project, cls.build, extra=spec.get("cflags", ()), kind=spec.get("build"),
+                                optimization="project" if cls.example in PROJECTS else "-Os")
         # A new example has no reference yet: this run records one next to the build for review
         # (test_expected_file_is_committed fails until it is copied into tests/integration).
         cls.expected_file = cls.expected_path if os.path.isfile(cls.expected_path) and not UPDATE else (
             cls.expected_path if UPDATE else os.path.join(cls.build, cls.example + ".json"))
         if cls.expected_file != cls.expected_path or UPDATE:
-            check_sbom.check(cls.root, cls.build, cls.expected_file, update=True)
+            check_sbom.check(cls.root, cls.build, cls.expected_file, update=True,
+                             unidentified=spec.get("unidentified", {}))
         with open(cls.expected_file, encoding="utf-8") as fh:
             cls.expected = json.load(fh)
         # The CycloneDX file the way a user produces it: package path relative to the working directory.
@@ -139,13 +149,14 @@ class Example(unittest.TestCase):
 
     # -- SBOM against the binary -------------------------------------------------------------------------
     def check_binary(self, deps):
-        r = check_sbom.check(self.root, self.build, self.expected_file, deps=deps)
+        r = check_sbom.check(self.root, self.build, self.expected_file, deps=deps,
+                             unidentified=self.spec.get("unidentified", {}))
         print("\n  [{} | {}] {}".format(self.example, deps or "#include", r["summary"]), file=sys.stderr)
         errors = r["errors"]
         if deps is None:
             # Known over-estimates of the #include mode (it cannot evaluate #if), listed with their reason in
             # examples.json under "estimate_extra". Only an extra component is tolerated, never a missing one.
-            extra = CONFIG["examples"][self.example].get("estimate_extra", {})
+            extra = self.spec.get("estimate_extra", {})
             tolerated = ["reported as linked but nothing of it ships: " + n for n in extra] + [
                 "expected {}=None, got ".format(n) for n in extra]
             errors = [e for e in errors if not any(e.startswith(t) for t in tolerated)]
@@ -169,7 +180,7 @@ class Example(unittest.TestCase):
 
     def test_cyclonedx_components_and_versions(self):
         got = {c["name"]: c.get("version", "") for c in self.components
-               if props(c).get("fwsbom:kind") in (["source"], ["toolchain"])}
+               if props(c).get("fwsbom:kind") in (["source"], ["toolchain"], ["prebuilt"])}
         want = dict(self.expected)
         for name in TOOLCHAIN:  # version follows the runner's compiler: present and non-empty is enough
             if name in want:
@@ -246,8 +257,8 @@ class Example(unittest.TestCase):
 
 
 for _name in SELECTED:
-    if _name not in CONFIG["examples"]:
-        raise SystemExit("unknown example {!r}; known: {}".format(_name, ", ".join(CONFIG["examples"])))
+    if _name not in ALL:
+        raise SystemExit("unknown example {!r}; known: {}".format(_name, ", ".join(ALL)))
     globals()[_name] = type(_name, (Example,), {"example": _name})
 del Example  # the base class has no example of its own
 

@@ -178,6 +178,23 @@ def _unversioned(_text):
     return ""
 
 
+def _cmsis_core_legacy(text):
+    num = r"\(?\s*(0x[0-9A-Fa-f]+|\d+)U?\s*\)?\s"
+    main = re.search(r"#\s*define\s+__CM\w*_CMSIS_VERSION_MAIN\s+" + num, text)
+    sub = re.search(r"#\s*define\s+__CM\w*_CMSIS_VERSION_SUB\s+" + num, text)
+    return "{}.{}".format(int(main.group(1), 0), int(sub.group(1), 0)) if main and sub else None
+
+
+def _st_unversioned(text):
+    """Version-less fallback for an ST library, only when the file is ST's (its copyright line)."""
+    return "" if "STMicroelectronics" in text else None
+
+
+def _dhara(text):
+    # Dhara (NAND flash translation layer, often dropped into Drivers/ of STM32 projects) has no version
+    return "" if "Dhara - NAND flash management layer" in text else None
+
+
 # NVD files older Mbed TLS CVEs under arm, newer ones under trustedfirmware.
 _MBEDTLS_CPES = ("cpe:2.3:a:arm:mbed_tls:{v}:*:*:*:*:*:*:*",
                  "cpe:2.3:a:trustedfirmware:mbed_tls:{v}:*:*:*:*:*:*:*")
@@ -227,6 +244,12 @@ DETECTORS = [
              _join_defines("__CM_CMSIS_VERSION_MAIN", "__CM_CMSIS_VERSION_SUB"),
              root_levels=2, license="Apache-2.0",
              purl="pkg:generic/cmsis-core@{v}", header_only=True),
+    # CMSIS-Core 4.x / 5.0 have no cmsis_version.h: core_cm4.h carries __CM4_CMSIS_VERSION_MAIN (0x04U) and
+    # _SUB (0x1EU), i.e. 4.30 (older user projects, e.g. STM32CubeF3 1.10). From 5.1 these macros only refer to
+    # cmsis_version.h, so this matches only where that file does not exist.
+    *[Detector("CMSIS-Core", "Arm", core, _cmsis_core_legacy, root_levels=2, license="Apache-2.0",
+               purl="pkg:generic/cmsis-core@{v}", header_only=True)
+      for core in ("core_cm0.h", "core_cm0plus.h", "core_cm3.h", "core_cm4.h", "core_cm7.h")],
     Detector("FreeRTOS-Plus-TCP", "Amazon / FreeRTOS", "FreeRTOS_IP.h",
              _string_define("ipFR_TCP_VERSION_NUMBER", "V"),
              root_levels=3, license="MIT",
@@ -282,13 +305,17 @@ DETECTORS = [
              root_levels=1, license="SLA0044 / Apache-2.0 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usb-host@v{v}", path_hint="usb-host"),
     # CubeMX copies only Core/ and Class/ into user projects, without Release_Notes.html: report the library
-    # with no version rather than leaving it out.
-    Detector("STM32 USB Device Library", "STMicroelectronics", "usbd_core.c", _unversioned,
+    # with no version rather than leaving it out. Only ST's own file: other USB stacks have a usbd_core.c too
+    # (CherryUSB, in a user project, was reported as the ST library).
+    Detector("STM32 USB Device Library", "STMicroelectronics", "usbd_core.c", _st_unversioned,
              root_levels=3, license="SLA0044 / Apache-2.0 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usb-device"),
-    Detector("STM32 USB Host Library", "STMicroelectronics", "usbh_core.c", _unversioned,
+    Detector("STM32 USB Host Library", "STMicroelectronics", "usbh_core.c", _st_unversioned,
              root_levels=3, license="SLA0044 / Apache-2.0 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usb-host"),
+    Detector("CherryUSB", "sakumisu / cherry-embedded", "usb_version.h",
+             _string_define("CHERRYUSB_VERSION_STR", "v"), root_levels=2, license="Apache-2.0",
+             purl="pkg:github/cherry-embedded/CherryUSB@v{v}"),
     # USB Power Delivery: the core ships mostly as prebuilt .a files (USBPDCORE_*.a), next to the per-family
     # device part. Both live under Middlewares/ST/STM32_USBPD_Library and have their own release notes.
     Detector("STM32 USB-PD Core Library", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
@@ -297,7 +324,7 @@ DETECTORS = [
     Detector("STM32 USB-PD Device Library", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
              root_levels=1, license="SLA0044 (see package)",
              purl="pkg:generic/stmicroelectronics/usbpd-device@{v}", path_hint="stm32_usbpd_library/devices/"),
-    Detector("STM32 USB-PD Core Library", "STMicroelectronics", "usbpd_core.h", _unversioned,
+    Detector("STM32 USB-PD Core Library", "STMicroelectronics", "usbpd_core.h", _st_unversioned,
              root_levels=2, license="SLA0044 (see package)",
              purl="pkg:github/STMicroelectronics/stm32-mw-usbpd-core"),
     # Wireless stacks of the STM32WB / WBA (STM32_WPAN: BLE, Thread, Zigbee, 802.15.4) and STM32WB0 (STM32_BLE)
@@ -324,6 +351,12 @@ DETECTORS = [
     Detector("Sigfox", "STMicroelectronics / Sigfox", "Release_Notes.html", _st_release_notes,
              root_levels=1, license="See package", purl="pkg:generic/stmicroelectronics/sigfox@{v}",
              path_hint="/third_party/sigfox/release_notes.html"),
+    Detector("Dhara", "Daniel Beer", "journal.h", _dhara, root_levels=1, license="ISC",
+             purl="pkg:github/dlbeer/dhara"),
+    # ST's cryptographic library (X-CUBE-CRYPTOLIB, "cmox"): a prebuilt .a next to its headers
+    Detector("STM32 Cryptographic Library", "STMicroelectronics", "Release_Notes.html", _st_release_notes,
+             root_levels=1, license="SLA0044 (see package)", purl="pkg:generic/stmicroelectronics/x-cube-cryptolib@{v}",
+             path_hint="/stm32_cryptographic/release_notes.html"),
     # Inter-processor communication of the STM32MP1/MP2 coprocessor firmware. The VERSION file numbering
     # (1.1.0) is not the release name NVD uses (2021.10.0): no CPE, rather than a wrong one.
     Detector("OpenAMP", "Linaro / OpenAMP project", "VERSION", _cmake_version_file,

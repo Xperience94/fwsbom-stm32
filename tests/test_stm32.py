@@ -208,6 +208,14 @@ class DetectTest(Tree):
         self.put("Utilities/Log/Release_Notes.html", "<b>V1.0.4</b>&nbsp;/&nbsp;07-April-2023")
         self.assertEqual(self.versions(), {"BSP tcpp0203": "1.2.2", "Utilities Log": "1.0.4"})
 
+    def test_dhara(self):
+        # A user project (STM32F746 QSPI FatFs USB-MSC) ships Dhara in Drivers/Dhara: 3.5 kB of third-party code
+        # that was missing from the SBOM. Dhara has no version number.
+        self.put("Drivers/Dhara/journal.h", "/* Dhara - NAND flash management layer\n * Copyright (C) 2013 Daniel Beer\n */\n")
+        self.put("Drivers/Dhara/journal.c")
+        comp = {c.name: c for c in detectors.detect(self.root)}["Dhara"]
+        self.assertEqual((comp.version, comp.purl, comp.license), ("", "pkg:github/dlbeer/dhara", "ISC"))
+
     def test_freertos_banner_wins_over_a_stale_macro(self):
         # STM32CubeF7 / L0: FreeRTOS 10.2.1 still defines tskKERNEL_VERSION_NUMBER "V10.2.0" (ST's own SBOM
         # says 10.2.1, and so does the banner of every kernel file).
@@ -352,8 +360,34 @@ class DetectTest(Tree):
         self.assertEqual(self.versions(), {"STM32F4xx HAL Driver": "1.8.6", "STM32L4xx HAL Driver": "1.13.6",
                                            "STM32H7RSxx HAL Driver": "1.2.1", "STM32N6xx HAL Driver": "1.4.0"})
 
+    def test_legacy_cmsis_core_and_st_cryptolib(self):
+        # User projects: CMSIS-Core 4.30 (STM32CubeF3 1.10, no cmsis_version.h; 162 bytes of its inline
+        # functions were unattributed) and ST's cryptographic library in Lib/STM32_Cryptographic.
+        self.put("Drivers/CMSIS/Include/core_cm4.h",
+                 "#define __CM4_CMSIS_VERSION_MAIN  (0x04U)\n#define __CM4_CMSIS_VERSION_SUB   (0x1EU)\n")
+        self.put("Lib/STM32_Cryptographic/Release_Notes.html", "<b>v4.0.3 / 21-Jan-2025</b>")
+        self.put("Lib/STM32_Cryptographic/lib/libSTM32Cryptographic_CM4.a")
+        self.assertEqual(self.versions(), {"CMSIS-Core": "4.30", "STM32 Cryptographic Library": "4.0.3"})
+        # CMSIS 5.1+: core_cm4.h only refers to cmsis_version.h, which gives the version
+        self.put("Drivers/CMSIS/Include/core_cm4.h", "#define __CM4_CMSIS_VERSION_MAIN  (__CM_CMSIS_VERSION_MAIN)\n"
+                                                    "#define __CM4_CMSIS_VERSION_SUB   (__CM_CMSIS_VERSION_SUB)\n")
+        self.put("Drivers/CMSIS/Include/cmsis_version.h",
+                 "#define __CM_CMSIS_VERSION_MAIN  ( 5U)\n#define __CM_CMSIS_VERSION_SUB   ( 6U)\n")
+        self.assertEqual(self.versions()["CMSIS-Core"], "5.6")
+
+    def test_cherryusb_is_not_the_st_usb_library(self):
+        # A user project (PocketTrustee) ships CherryUSB 1.5.2, which has a usbd_core.c too: it was reported as
+        # "STM32 USB Device Library" and CherryUSB itself was missing.
+        self.put("Lib/CherryUSB-1.5.2/core/usbd_core.c", "/*\n * Copyright (c) 2022, sakumisu\n */\n")
+        self.put("Lib/CherryUSB-1.5.2/common/usb_version.h",
+                 '#define CHERRYUSB_VERSION     0x010502\n#define CHERRYUSB_VERSION_STR "v1.5.2"\n')
+        comp = {c.name: c for c in detectors.detect(self.root)}
+        self.assertEqual({n: c.version for n, c in comp.items()}, {"CherryUSB": "1.5.2"})
+        self.assertEqual(comp["CherryUSB"].root, os.path.join(self.root, "Lib", "CherryUSB-1.5.2"))
+
     def test_usb_library_without_release_notes_is_reported(self):
-        self.put("Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c")
+        self.put("Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c",
+                 "/**\n  * Copyright (c) 2015 STMicroelectronics.\n  */\n")
         self.assertEqual(self.versions(), {"STM32 USB Device Library": ""})
         self.put("Middlewares/ST/STM32_USB_Device_Library/Release_Notes.html", "V2.11.6 / 08-April-2026")
         self.assertEqual(self.versions(), {"STM32 USB Device Library": "2.11.6"})

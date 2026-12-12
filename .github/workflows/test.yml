@@ -61,9 +61,12 @@ jobs:
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import json
-          ex = json.load(open("tests/integration/examples.json"))["examples"]
-          print("matrix=" + json.dumps({"include": [{"example": n, "package": e["package"]} for n, e in ex.items()
-                                                    if "pending" not in e]}))
+          cfg = json.load(open("tests/integration/examples.json"))
+          ex = cfg["examples"]
+          # ST examples share their package (cube/F4...); a user project is its own checkout (cube/USER_...)
+          jobs = [{"example": n, "package": e["package"]} for n, e in ex.items() if "pending" not in e]
+          jobs += [{"example": n, "package": n} for n, e in cfg.get("projects", {}).items() if "pending" not in e]
+          print("matrix=" + json.dumps({"include": jobs}))
           PY
 
   stm32-integration:
@@ -100,13 +103,13 @@ jobs:
         run: |
           echo "$HOME/arm-gnu-toolchain/bin" >> "$GITHUB_PATH"
           python -m pip install --quiet "cyclonedx-python-lib[json-validation]" "cmake>=3.30"
-      - name: Cache the STM32Cube package
+      - name: Cache the STM32Cube package or user project
         id: cube
         uses: actions/cache@v6
         with:
           path: cube/${{ matrix.package }}
           key: cube-${{ matrix.example }}-${{ hashFiles('tools/ci/fetch_cube.py', 'tests/integration/examples.json') }}
-      - name: Fetch STM32Cube ${{ matrix.package }}
+      - name: Fetch ${{ matrix.package }}
         if: steps.cube.outputs.cache-hit != 'true'
         run: python tools/ci/fetch_cube.py cube ${{ matrix.example }}
       - name: Integration tests (${{ matrix.example }})

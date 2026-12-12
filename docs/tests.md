@@ -4,11 +4,12 @@ fwsbom-stm32 est testé à deux niveaux :
 
 | Niveau | Où | Ce qu'il vérifie | Durée |
 |---|---|---|---|
-| Tests unitaires (45) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
-| Tests d'intégration (40 exemples × 10 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
+| Tests unitaires (48) | `tests/test_*.py` | Chaque règle de détection, sur de petites arborescences et des `.map` écrits à la main | < 1 s |
+| Tests d'intégration (40 exemples de ST + 6 projets d'utilisateurs, × 10 tests) | `tests/integration/test_stm32_builds.py` | Le SBOM de **vrais firmwares STM32 compilés**, comparé à ce qui est réellement dans le binaire | 1 à 3 min par exemple, en parallèle |
 
 Les tests unitaires ne peuvent pas voir qu'un composant est oublié dans un vrai projet : leurs arborescences
-sont inventées. Les tests d'intégration, si.
+sont inventées. Les tests d'intégration, si : sur les exemples de ST, et sur de vrais projets d'utilisateurs
+publiés sur GitHub.
 
 ## Tests d'intégration
 
@@ -138,6 +139,52 @@ test, et un écart déclaré qui disparaît aussi.
 Un seul écart venait de fwsbom : FreeRTOS 10.2.1 (F7, L0) garde la macro `tskKERNEL_VERSION_NUMBER "V10.2.0"`,
 que fwsbom lisait ; ST avait raison (voir les bugs ci-dessous).
 
+### Les projets d'utilisateurs
+
+Les exemples de ST sont propres : release notes présentes, code bien rangé. Un projet d'utilisateur, non.
+La suite compile donc aussi de **vrais projets STM32CubeMX publiés sur GitHub**, figés sur un commit
+(section `projects` de `examples.json`), et lance fwsbom **sur le dossier du projet**, comme un utilisateur.
+
+Ce qui change par rapport aux exemples de ST :
+
+- CubeMX copie les pilotes sans leurs release notes : versions lues dans les macros, bibliothèques USB de ST
+  sans version ;
+- la version du package vient du `.ioc` (`ProjectManager.FirmwarePackage`) ;
+- le code généré (`Core/`, `USB_DEVICE/`, `LWIP/`, `FATFS/`) est celui de l'utilisateur ; seuls `Drivers/`,
+  `Middlewares/`, `Utilities/` et les dossiers des composants détectés comptent comme code tiers ;
+- les développeurs ajoutent leurs propres bibliothèques n'importe où (`Lib/littlefs`, `Lib/CherryUSB`,
+  `Drivers/Dhara`) et leur propre code dans `Drivers/` ;
+- quatre façons de construire : STM32CubeIDE, SW4STM32, Atollic TrueSTUDIO et CMake (CubeMX ≥ 6.11) ; du C++ ;
+  le niveau d'optimisation du projet (sa première configuration, en général Debug).
+
+| Projet | Dépôt | MCU, outil | Package (`.ioc`) | Code tiers placé | Composants (hors HAL, CMSIS Device, newlib) |
+|---|---|---|---|---|---|
+| `USER_SmartPendant_F411` — Pendant de commande CNC : FreeRTOS, FatFs, USB Device | [nickshl/SmartPendant](https://github.com/nickshl/SmartPendant/tree/008bbd55427a) | Cortex-M4F, STM32CubeIDE | FW_F4 1.28.3 | 160,8 ko, 95 fichiers | CMSIS-Core 5.6, FatFs R0.12c, FreeRTOS-Kernel 10.3.1, STM32 USB Device Library |
+| `USER_LCRMeter_F303` — LCR-mètre : FreeRTOS, FatFs, USB Device | [jankae/LCR](https://github.com/jankae/LCR/tree/397ef1dac9bc/software/LCRMeter) | Cortex-M4F, SW4STM32 | FW_F3 1.10.0 | 62,7 ko, 82 fichiers | CMSIS-Core 4.30, FatFs R0.11, FreeRTOS-Kernel 9.0.0, STM32 USB Device Library |
+| `USER_TAStm32_F446` — Rejeu de manettes TAS : FatFs, USB Device et Host | [Ownasaurus/TAStm32](https://github.com/Ownasaurus/TAStm32/tree/be2d5e5605b1) | Cortex-M4F, TrueSTUDIO | FW_F4 1.25.0 | 65,3 ko, 76 fichiers | CMSIS-Core 5.1, FatFs R0.12c, STM32 USB Device Library, STM32 USB Host Library |
+| `USER_ThreadX_Blinky_H563` — Tutoriel ThreadX | [PRTechTalk/STM32](https://github.com/PRTechTalk/STM32/tree/99fa9e6b3c9a/1_ThreadX_Blinky) | Cortex-M33, STM32CubeIDE | FW_H5 1.2.0 | 14,1 ko, 65 fichiers | CMSIS-Core 5.6, Eclipse ThreadX 6.2.0 |
+| `USER_QSPI_FatFs_MSC_F746` — Clé USB sur flash QSPI : FatFs, USB Device MSC | [SergeyLadanov/STM32F746-DISCO_QSPI_FATFS_USB-MSC](https://github.com/SergeyLadanov/STM32F746-DISCO_QSPI_FATFS_USB-MSC/tree/67cb3fec1ef9) | Cortex-M7, STM32CubeIDE | FW_F7 1.16.2 | 56,2 ko, 76 fichiers | CMSIS-Core 5.1, Dhara, FatFs R0.12c, STM32 USB Device Library |
+| `USER_PocketTrustee_L443` — Coffre de clés matériel : FreeRTOS | [PocketTrustee/PocketTrustee](https://github.com/PocketTrustee/PocketTrustee/tree/6fccec6ce153) | Cortex-M4F, CMake (STM32CubeMX) | FW_L4 1.18.2 | 51,0 ko, 184 fichiers | CMSIS-Core 5.3, CherryUSB 1.5.2, FreeRTOS-Kernel 10.3.1, STM32 Cryptographic Library 4.0.3, littlefs 2.11 |
+
+| Projet | Dépôt | Raison |
+|---|---|---|
+| `USER_MESC_F407` | [davidmolony/MESC_Firmware](https://github.com/davidmolony/MESC_Firmware/tree/b28d97433e24/DASH_F407VET6) | le code inclut « DASH/MESCinterface.h » alors que le dossier s'appelle « Dash » : le projet ne compile que sur un système de fichiers insensible à la casse (Windows) |
+| `USER_LwIP_FreeRTOS_F429` | [DutchEngineer/STM32F429_NUCLEO_LWIP_FREERTOS](https://github.com/DutchEngineer/STM32F429_NUCLEO_LWIP_FREERTOS/tree/7f0a6826397d) | le lwIP du package F4 1.14.0 ne compile plus avec le newlib 4.x des chaînes actuelles : lwip_select y voit deux types fd_set différents (celui de lwIP et celui de newlib) |
+| `USER_TNC4_L4P5` | [mobilinkd/tnc4-firmware](https://github.com/mobilinkd/tnc4-firmware/tree/5385cc75c6dc) | le projet attend les en-têtes Boost (boost/intrusive) installés sur le poste du développeur : ils ne sont pas dans le dépôt |
+
+Les 6 projets actifs représentent 410 ko de code tiers dans les binaires, couvert à **100 %** par le SBOM.
+Pour les deux dont le package a un SBOM publié par ST (L4 1.18.2, F4 1.28.3), les versions comparables
+(HAL, FreeRTOS) concordent avec lui.
+
+**Déclarations par projet** (dans `examples.json`, chacune avec sa raison) :
+
+- `unidentified` : du code tiers qu'aucun détecteur ne peut nommer, sorti du contrôle. fwsbom le liste parmi
+  les objets non attribués. Cas : le pilote W25Q128 de Florian Savard copié dans `Drivers/` (F746), les
+  pilotes de carte de l'auteur rangés dans `Drivers/Board` (LCR) ;
+- `cflags` : une option de compilation propre au projet, sans effet sur les composants. Cas : LCR définit des
+  fonctions `inline` C99 sans définition externe, que GCC 13 n'intègre plus ; `-fgnu89-inline` rétablit
+  l'ancien comportement.
+
 ### Les tests, pour chaque exemple
 
 | Test | Échoue si… |
@@ -175,13 +222,18 @@ Chacun a été corrigé dans fwsbom et a reçu son test unitaire.
 | MP2 | Utilitaires de ST sans release notes (CoproSync, ResourcesManager) absents | 0.4.0+stm32.6 |
 | H7RS | Estimation par `#include` : `<unistd.h>` résolu vers un fichier de test Windows de lwIP, qui incluait `<io.h>`, résolu vers le BSP : composant en trop | 0.4.0+stm32.6 |
 | F7, L0 (SBOM de ST) | FreeRTOS 10.2.1 garde `tskKERNEL_VERSION_NUMBER "V10.2.0"` dans `task.h` : fwsbom annonçait 10.2.0. L'en-tête « FreeRTOS Kernel V10.2.1 » fait maintenant foi | 0.4.0+stm32.7 |
+| Projet utilisateur (PocketTrustee) | **CherryUSB** (pile USB tierce) prise pour la bibliothèque USB de ST : son fichier `usbd_core.c` déclenchait le détecteur de repli. Le SBOM annonçait un composant ST absent et oubliait CherryUSB 1.5.2. Le repli exige maintenant la mention « STMicroelectronics », et CherryUSB est détecté | 0.4.0+stm32.8 |
+| Projet utilisateur (F746) | **Dhara** (gestion de flash NAND, 3,5 ko) absent du SBOM | 0.4.0+stm32.8 |
+| Projet utilisateur (LCR, F3 1.10) | **CMSIS-Core 4.30** non détecté : pas de `cmsis_version.h` avant CMSIS 5.1, la version est dans `core_cm4.h` | 0.4.0+stm32.8 |
+| Projet utilisateur (PocketTrustee) | Bibliothèque crypto de ST (X-CUBE-CRYPTOLIB 4.0.3) listée sous le nom de son archive `libSTM32Cryptographic_CM4.a` | 0.4.0+stm32.8 |
 | G5 | Packages STM32Cube 2 non reconnus : HAL2 (`HAL_VERSION_MAIN`), packs `.pdsc`, `part_drivers/`, release notes sans « V » (`2.1.1 / 13-March-2026`) où seule la version d'IAR (`V9.60.3`) était lue, version du package dans le `sbom_cdx.json` de ST | 0.4.0+stm32.7 |
 
 ### Le constructeur (`tools/ci/build_cubeide.py`)
 
 Il compile un projet sans l'IDE, comme sa configuration Release :
 
-- formats : **STM32CubeIDE**, **System Workbench / SW4STM32** (F0, F1, F2, F3, F7, L0, L1) et **CMake**
+- formats : **STM32CubeIDE**, **System Workbench / SW4STM32** (F0, F1, F2, F3, F7, L0, L1), **Atollic
+  TrueSTUDIO** (projets utilisateurs anciens) et **CMake**
   (STM32Cube 2, G5 : préréglage « release » de l'exemple, générateur « Unix Makefiles » pour garder les
   fichiers `.d`, que Ninja supprime après lecture) ;
 - cœur, FPU, ABI flottante et jeu d'instructions lus dans le `.cproject` : Cortex-M0, M0+, M3, M4, M7,
@@ -189,6 +241,14 @@ Il compile un projet sans l'IDE, comme sa configuration Release :
 - sources : fichiers liés, **dossiers liés** avec les exclusions du `.cproject`, fichiers du projet ;
   chemins Eclipse `PARENT-n-PROJECT_LOC`, `${PARENT-n-PROJECT_LOC}`, `PARENT-n-PARENT_LOC` (relatif au
   dossier virtuel du lien) et variables du projet ;
+- seulement les « dossiers sources » déclarés dans le `.cproject` (un projet utilisateur y exclut ses tests
+  sur PC ou ses modules inutilisés) ; chemins d'include vers un dossier lié résolus ;
+- C et C++ (`g++`, options C++ du projet) ; defines passés comme le ferait l'IDE (SW4STM32 et TrueSTUDIO
+  retirent les guillemets, comme un shell ; STM32CubeIDE les garde) ; options libres du projet
+  (`-fpermissive`…) ;
+- niveau d'optimisation : `-Os` pour les exemples de ST, celui du projet pour un projet d'utilisateur ;
+- CMake : préréglage RelWithDebInfo ou Release, héritage des préréglages résolu, `-g` ajouté en fin de ligne
+  par un lanceur (le Release de STM32CubeMX force `-g0`) ;
 - fichiers assembleur avec leurs propres defines et chemins d'include (options « assembler » du
   `.cproject`), et `.s` passés au préprocesseur, comme CubeIDE ;
 - script de liens lu dans le `.cproject` ; bibliothèques précompilées liées en groupe (elles peuvent
@@ -222,7 +282,8 @@ toute la suite l'est. `fetch_cube.py` accepte plusieurs exemples d'un même pack
 | `FWSBOM_BUILD` | Dossier des compilations (réutilisées d'un lancement à l'autre) | `build-integration` |
 | `FWSBOM_UPDATE=1` | Réécrire les fichiers de référence à partir de ce lancement | non |
 
-Pour recompiler, supprimer `build-integration/<exemple>/`.
+Pour recompiler, supprimer `build-integration/<exemple>/`. Un projet utilisateur se récupère de la même
+façon : `python3 tools/ci/fetch_cube.py cube USER_SmartPendant_F411`.
 
 ### Dans la CI GitHub
 
@@ -284,6 +345,7 @@ Ils tournent dans la CI sur Linux et Windows, avec Python 3.10 et 3.13.
 - STM32V8 (pas de package public) et la partie Linux des MPU.
 - Pour les familles à deux images, une seule des deux est compilée ; les projets double cœur (H745/H747,
   WL55 double cœur, MP1 Cortex-A7) ne sont testés que par leur partie Cortex-M seule.
-- Projets CubeMX d'utilisateur (seulement les exemples de ST).
-- `.map` GNU ld uniquement ; la LTO n'est testée qu'avec un `.map` simulé.
+- 3 projets d'utilisateurs ne compilent pas en dehors de leur environnement d'origine (voir plus haut) ; les
+  projets Keil ou IAR (`.map` d'un autre éditeur de liens) ne sont pas pris en charge.
+- La LTO n'est testée qu'avec un `.map` simulé.
 - `--scan` n'est testé qu'avec des réponses NVD simulées.

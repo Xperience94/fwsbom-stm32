@@ -64,10 +64,11 @@ disent d'où vient la version et combien d'octets il occupe dans le binaire.
 | ST | HAL et CMSIS Device (toutes familles, HAL2 du STM32Cube 2 compris), CMSIS-Core, BSP de la carte et de ses composants (`part_drivers` en STM32Cube 2), `Utilities`, packs CMSIS de ST (`.pdsc`), version du package STM32Cube (`package.xml`, `.ioc`, `sbom_cdx.json`) |
 | RTOS | FreeRTOS, Eclipse ThreadX (Azure RTOS) |
 | Réseau / sécurité | lwIP, FreeRTOS-Plus-TCP, NetX Duo, coreMQTT, Mbed TLS 2/3/4, wolfSSL |
-| USB | Bibliothèques USB Device, USB Host et USB-PD de ST, Eclipse ThreadX USBX, TinyUSB |
+| USB | Bibliothèques USB Device, USB Host et USB-PD de ST, Eclipse ThreadX USBX, TinyUSB, CherryUSB |
 | Sans fil | Piles `STM32_WPAN` (BLE, Thread, Zigbee : WB, WBA) et `STM32_BLE` (WB0), LoRaWAN, SubGHz_Phy et Sigfox (WL) |
 | Multiprocesseur | OpenAMP, libmetal et intégration OpenAMP de ST (coprocesseurs des MPU MP1 / MP2) |
-| Stockage / données | FatFs, Eclipse ThreadX FileX et LevelX, littlefs, cJSON, nanopb, LibJPEG |
+| Stockage / données | FatFs, Eclipse ThreadX FileX et LevelX, littlefs, Dhara, cJSON, nanopb, LibJPEG |
+| Sécurité ST | Bibliothèque cryptographique (X-CUBE-CRYPTOLIB), STCryptoLib et STFCF (STM32Cube 2) |
 | Démarrage | MCUboot |
 | Chaîne de compilation | newlib, libgcc, bibliothèques précompilées (`.a`) |
 
@@ -91,7 +92,8 @@ pas de CPE utilisable : pas de recherche automatique pour eux.
 
 ## Fiabilité : comment c'est testé
 
-En plus de 45 tests unitaires, la CI **compile 40 exemples officiels de ST couvrant 28 familles STM32**,
+En plus de 48 tests unitaires, la CI **compile 40 exemples officiels de ST couvrant 28 familles STM32, et 6 vrais
+projets d'utilisateurs publiés sur GitHub**,
 avec la chaîne officielle Arm GNU Toolchain, puis compare le SBOM au binaire obtenu :
 
 | Catégorie ST | Familles testées sur de vrais builds | Cœurs |
@@ -116,10 +118,17 @@ sources indépendantes de l'outil (infos de débogage DWARF du `.elf`, fichiers 
 - **le fichier CycloneDX est correct** : schéma officiel, purl et CPE cohérents, même résultat avec un
   chemin relatif ou absolu.
 
-Ces tests ont trouvé et fait corriger **17 bugs de détection**, par exemple : composants perdus avec un
+**Projets d'utilisateurs.** Les exemples de ST sont propres ; un vrai projet, non : pilotes copiés sans
+release notes, bibliothèques ajoutées n'importe où, C++, projets STM32CubeIDE, SW4STM32, TrueSTUDIO ou CMake.
+La CI teste 6 projets STM32CubeMX publiés sur GitHub (contrôleur de pendant CNC, LCR-mètre, rejeu de
+manettes, clé USB sur QSPI, coffre de clés, tutoriel ThreadX), figés sur un commit, en lançant fwsbom sur le
+dossier du projet comme un utilisateur : 410 ko de code tiers, couvert à 100 %.
+
+Ces tests ont trouvé et fait corriger **21 bugs de détection**, par exemple : composants perdus avec un
 chemin relatif, version du compilateur IAR lue à la place de celle du composant, macros de version que ST
-a oublié de mettre à jour (U0, et FreeRTOS 10.2.1), release notes en UTF-16 illisibles (WL), et des
-composants absents (USBX, USB-PD, STM32_WPAN, LoRaWAN, OpenAMP, HAL du WB0…). La liste complète est dans
+a oublié de mettre à jour (U0, et FreeRTOS 10.2.1), release notes en UTF-16 illisibles (WL), la pile
+CherryUSB d'un projet prise pour la bibliothèque USB de ST, et des composants absents (USBX, USB-PD,
+STM32_WPAN, LoRaWAN, OpenAMP, Dhara, CMSIS-Core 4.x…). La liste complète est dans
 [docs/tests.md](docs/tests.md).
 
 **Pas testables :** **STM32V8**, sans package public ; la partie Linux des **MP1 / MP2**, qui relève des
@@ -150,8 +159,10 @@ outils Yocto.
 - Sans fichiers `.d`, les composants faits d'en-têtes sont estimés en suivant les `#include`, sans
   évaluer les `#if` : un composant peut apparaître en trop (cas connu : `BSP Common` sur l'exemple BLE
   du WBA). STM32CubeIDE écrit les `.d` par défaut, et le résultat est alors exact.
-- Testé sur les exemples de ST de 28 familles, pas encore sur un projet CubeMX d'utilisateur. Pour les
-  projets à deux images (TrustZone, boot + application), chaque image a son propre SBOM.
+- Testé sur les exemples de ST de 28 familles et sur 6 projets d'utilisateurs. Une bibliothèque tierce que
+  fwsbom ne connaît pas, et votre propre code, apparaissent dans la liste des objets « non attribués » du
+  résumé (`--summary`) : à vérifier sur chaque projet. Pour les projets à deux images (TrustZone,
+  boot + application), chaque image a son propre SBOM.
 - Projets CMake (STM32Cube 2) : avec le générateur Ninja, les fichiers `.d` sont supprimés après la
   compilation ; préférer « Unix Makefiles » ou passer `--compile-commands` (voir le guide).
 

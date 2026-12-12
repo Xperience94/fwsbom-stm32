@@ -1,0 +1,10 @@
+{
+  "CMSIS-Core": "5.1",
+  "FatFs": "R0.12c",
+  "STM32 USB Device Library": "",
+  "STM32 USB Host Library": "",
+  "STM32F4xx CMSIS Device": "2.6.5",
+  "STM32F4xx HAL Driver": "1.7.8",
+  "libgcc": "",
+  "newlib": ""
+}

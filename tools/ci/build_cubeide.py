@@ -16,6 +16,7 @@ import fnmatch
 import glob
 import json
 import os
+import shlex
 import shutil
 import re
 import subprocess
@@ -49,13 +50,15 @@ def cpu_flags(ide):
     """-mcpu/-mfpu/-mfloat-abi from the project's MCU, FPU and float ABI options."""
     mcu = fpu = abi = iset = ""
     for sc, value, _ in _options(ide):
-        if sc.endswith(("option.target_mcu", "gnu.cross.mcu")):
+        # STM32CubeIDE (option.*), SW4STM32 (gnu.cross.*), Atollic TrueSTUDIO (common_options.target.*)
+        if sc.endswith(("option.target_mcu", "gnu.cross.mcu", "common_options.target.mcpu")):
             mcu = value
-        elif sc.endswith(("option.fpu", "gnu.cross.fpu")):
-            fpu = value.rsplit(".", 1)[-1] if "value." in value or "cross.fpu." in value else value
-        elif sc.endswith(("option.floatabi", "gnu.cross.floatabi")):
+        elif sc.endswith(("option.fpu", "gnu.cross.fpu", "common_options.target.fpucore")):
+            fpu = value.rsplit(".", 1)[-1] if "value." in value or "cross.fpu." in value or "fpucore." in value \
+                else value
+        elif sc.endswith(("option.floatabi", "gnu.cross.floatabi", "common_options.target.fpu")):
             abi = value.rsplit(".", 1)[-1]
-        elif sc.endswith("option.instructionset"):
+        elif sc.endswith(("option.instructionset", "common_options.target.instr_set")):
             iset = value.rsplit(".", 1)[-1]
     core = next((c for prefix, c in CORES if mcu.upper().startswith(prefix)), None)
     if core is None:
@@ -74,7 +77,8 @@ def cpu_flags(ide):
     return flags
 
 
-SOURCE = (".c", ".s", ".S")
+CPP = (".cpp", ".cc", ".cxx")
+SOURCE = (".c", ".s", ".S") + CPP
 
 
 def _walk(top, prefix):
@@ -125,6 +129,22 @@ def _locator(ide):
     return resolve
 
 
+def linked_folders(ide):
+    """Project-relative name -> location of the linked folders (.project <link> type 2)."""
+    resolve = _locator(ide)
+    return {link.findtext("name"): resolve(link.findtext("locationURI") or link.findtext("location") or "",
+                                           link.findtext("name"))
+            for link in ET.parse(os.path.join(ide, ".project")).getroot().iter("link")
+            if link.findtext("type") == "2"}
+
+
+def source_folders(ide):
+    """The folders CDT builds (.cproject <sourceEntries>): None for the whole project. A user project that
+    lists Core, Drivers, MESC_RTOS/Tasks... does not build its other folders (host tests, unused modules)."""
+    names = [(e.get("name") or "").strip("/") for e in _config(ide).iter("entry") if e.get("kind") == "sourcePath"]
+    return None if not names or "" in names else names
+
+
 def sources(ide):
     out = []
     resolve = _locator(ide)
@@ -139,8 +159,11 @@ def sources(ide):
             out.append((name, path))
     out += [(n[2:], p) for n, p in _walk(ide, ".")]
     skip = excluded(ide)
+    roots = source_folders(ide)
 
     def is_excluded(name):
+        if roots is not None and not any(name == r or name.startswith(r + "/") for r in roots):
+            return True
         return any(name == x or name.startswith(x + "/") or fnmatch.fnmatch(name, x) for x in skip)
 
     seen, unique = set(), []
@@ -152,32 +175,70 @@ def sources(ide):
 
 
 def _path(ide, p):
-    p = p.strip('"').replace("${ProjDirPath}", ide).replace("${workspace_loc:/${ProjName}", ide).rstrip("}")
+    """An include or library path of .cproject: relative to the build folder (Debug/), or to the project with
+    ${workspace_loc:/${ProjName}/x}, where x may be a linked folder (MESC: MESC_RTOS -> ../MESC_RTOS)."""
+    p = p.strip('"')
+    m = re.match(r"\$\{workspace_loc:/\$\{ProjName\}/?(.*)\}$", p) or re.match(r"\$\{ProjDirPath\}/?(.*)$", p)
+    if m:
+        rel = m.group(1).rstrip("}")
+        for name, location in sorted(linked_folders(ide).items(), key=lambda x: -len(x[0])):
+            if rel == name or rel.startswith(name + "/"):
+                return os.path.normpath(os.path.join(location, rel[len(name):].lstrip("/")))
+        return os.path.normpath(os.path.join(ide, rel))
     return os.path.normpath(p if os.path.isabs(p) else os.path.join(ide, "Debug", p))
 
 
-def flags(ide, assembler=False):
-    """Compiler flags of the C files, or of the assembly files: CubeIDE gives those their own include paths
-    and defines (STM32CubeN6: TX_SINGLE_MODE_SECURE=1 only for the ThreadX port .S), added to the C ones."""
+def flags(ide, assembler=False, cpp=False):
+    """Compiler flags of the C files, or of the assembly / C++ files: CubeIDE gives those their own include
+    paths and defines (STM32CubeN6: TX_SINGLE_MODE_SECURE=1 only for the ThreadX port .S; C++ user projects
+    list their C++ folders under the C++ compiler), added to the C ones."""
     inc, defs, extra = [], [], []
-    c_inc = ("c.compiler.option.includepaths", "gnu.c.compiler.option.include.paths")
-    c_def = ("c.compiler.option.definedsymbols", "gnu.c.compiler.option.preprocessor.def.symbols")
-    asm_inc = ("assembler.option.includepaths", "gnu.both.asm.option.include.paths")
-    asm_def = ("assembler.option.definedsymbols", "gnu.both.asm.option.preprocessor.def.symbols")
-    for sc, value, vals in _options(ide):
+    cpp_inc = ("cpp.compiler.option.includepaths", "gnu.cpp.compiler.option.include.paths",
+               "truestudio.gpp.directories.select")
+    cpp_def = ("cpp.compiler.option.definedsymbols", "gnu.cpp.compiler.option.preprocessor.def",
+               "truestudio.gpp.symbols.defined")
+    # STM32CubeIDE, SW4STM32 (gnu.*), Atollic TrueSTUDIO (truestudio.gcc.* / truestudio.as.*)
+    c_inc = ("c.compiler.option.includepaths", "gnu.c.compiler.option.include.paths", "truestudio.gcc.directories.select")
+    c_def = ("c.compiler.option.definedsymbols", "gnu.c.compiler.option.preprocessor.def.symbols",
+             "truestudio.gcc.symbols.defined")
+    asm_inc = ("assembler.option.includepaths", "gnu.both.asm.option.include.paths",
+               "truestudio.as.general.incpath")
+    asm_def = ("assembler.option.definedsymbols", "gnu.both.asm.option.preprocessor.def.symbols",
+               "truestudio.as.symbols.defined")
+    # The project's own extra options (SW4STM32 "misc.other", CubeIDE "otherflags"): -fpermissive, -std=...
+    c_misc = ("gnu.c.compiler.option.misc.other", "c.compiler.option.otherflags")
+    cpp_misc = ("gnu.cpp.compiler.option.misc.other", "cpp.compiler.option.otherflags")
+    options = _options(ide)
+    # SW4STM32 and TrueSTUDIO write defines into makefiles run by a shell, which drops the quotes of
+    # __weak="__attribute__((weak))"; STM32CubeIDE keeps them (CMSIS_device_header="stm32g0xx.h").
+    shell_quoting = not any(sc.startswith("com.st.stm32cube") for sc, _, _ in options)
+    for sc, value, vals in options:
         if sc.endswith("c.compiler.option.mcmse") and value == "true":  # TrustZone secure project
             extra.append("-mcmse")
-        if sc.endswith(c_inc) or (assembler and sc.endswith(asm_inc)):
+        if sc.endswith(c_inc) or (assembler and sc.endswith(asm_inc)) or (cpp and sc.endswith(cpp_inc)):
             inc += [v for v in vals if v not in inc]
-        elif sc.endswith(c_def) or (assembler and sc.endswith(asm_def)):
+        elif sc.endswith(c_def) or (assembler and sc.endswith(asm_def)) or (cpp and sc.endswith(cpp_def)):
             defs += [v for v in vals if v not in defs]
-    return extra + ["-I" + _path(ide, i) for i in inc] + ["-D" + d.replace("&quot;", '"') for d in defs]
+        elif sc.endswith(cpp_misc if cpp else c_misc) and not assembler:
+            extra += _split(" ".join([value] + vals))
+
+    def define(d):
+        d = d.replace("&quot;", '"')
+        return _split("-D" + d)[0] if shell_quoting else "-D" + d
+    return extra + ["-I" + _path(ide, i) for i in inc] + [define(d) for d in defs]
+
+
+def _split(text):
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
 
 
 def linker_script(ide):
     """The project's linker script: the .cproject option, else the only *_FLASH.ld / *.ld next to it."""
     for sc, value, _ in _options(ide):
-        if sc.endswith(("c.linker.option.script", "gnu.c.linker.script")) and value:
+        if sc.endswith(("c.linker.option.script", "gnu.c.linker.script", "truestudio.ld.general.scriptfile")) and value:
             v = value.replace("${workspace_loc:/${ProjName}/", "").rstrip("}")
             for cand in (os.path.join(ide, v), os.path.join(ide, "Debug", v), os.path.join(ide, os.path.basename(v))):
                 if os.path.isfile(cand):
@@ -193,22 +254,56 @@ def libraries(ide):
     """Prebuilt libraries the project links (.a files listed in .cproject), as linker arguments."""
     libs, dirs = [], []
     for sc, _, vals in _options(ide):
-        if sc.endswith(("c.linker.option.libraries", "gnu.c.link.option.libs")):
+        if sc.endswith(("c.linker.option.libraries", "gnu.c.link.option.libs", "truestudio.ld.libraries.list")):
             libs += vals
-        elif sc.endswith(("c.linker.option.directories", "gnu.c.link.option.paths")):
+        elif sc.endswith(("c.linker.option.directories", "gnu.c.link.option.paths", "truestudio.ld.libraries.searchpath")):
             dirs += vals
     return ["-L" + _path(ide, d) for d in dirs] + ["-l" + l.strip('"') for l in libs]
 
 
+def _resolve_preset(presets, name):
+    """A configure preset with what it inherits: cacheVariables merged, toolchainFile, the child winning."""
+    p = presets[name]
+    parents = p.get("inherits", [])
+    merged = {"cacheVariables": {}}
+    for parent in [parents] if isinstance(parents, str) else parents:
+        base = _resolve_preset(presets, parent)
+        merged["cacheVariables"].update(base["cacheVariables"])
+        merged.update({k: v for k, v in base.items() if k != "cacheVariables"})
+    merged["cacheVariables"].update(p.get("cacheVariables", {}))
+    merged.update({k: v for k, v in p.items() if k not in ("cacheVariables", "inherits")})
+    return merged
+
+
 def build_cmake(src, out):
-    """STM32Cube 2 example: configure its release preset with the "Unix Makefiles" generator (Ninja, the
-    preset's generator, deletes the compiler's .d files once read), build, and copy <project>.elf/.map to
-    firmware.elf/.map. The project's own flags already ask for -ffunction-sections, --gc-sections and a map."""
+    """CMake project (STM32Cube 2 examples, STM32CubeMX "CMake" projects): configure its release preset with
+    the "Unix Makefiles" generator (Ninja, the presets' generator, deletes the compiler's .d files once read)
+    and -g (STM32CubeMX's Release has no debug info, which the check reads; -g changes no code), build, and
+    copy <project>.elf/.map to firmware.elf/.map. The projects' flags already ask for --gc-sections and a map."""
     with open(os.path.join(src, "CMakePresets.json"), encoding="utf-8") as fh:
-        presets = [p for p in json.load(fh)["configurePresets"] if not p.get("hidden")]
-    preset = next((p for p in presets if p["name"].lower().startswith("release")), presets[0])
-    defs = ["-D{}={}".format(k, str(v).replace("${presetName}", preset["name"]))
-            for k, v in preset.get("cacheVariables", {}).items()]
+        presets = {p["name"]: p for p in json.load(fh)["configurePresets"]}
+    visible = [n for n, p in presets.items() if not p.get("hidden")]
+    # Optimised with debug info first (STM32CubeMX's "Release" passes -g0, and the check needs DWARF), then
+    # release (STM32Cube 2 examples: release_GCC_<board>, with -g), then whatever comes first.
+    name = next((n for n in visible if n.lower() == "relwithdebinfo"),
+                next((n for n in visible if n.lower().startswith("release")), visible[0]))
+    preset = _resolve_preset(presets, name)
+
+    def expand(v):
+        return str(v).replace("${sourceDir}", src).replace("${presetName}", name)
+    defs = ["-D{}={}".format(k, expand(v if not isinstance(v, dict) else v.get("value", "")))
+            for k, v in preset["cacheVariables"].items()]
+    if preset.get("toolchainFile"):
+        tf = expand(preset["toolchainFile"])
+        defs.append("-DCMAKE_TOOLCHAIN_FILE=" + (tf if os.path.isabs(tf) else os.path.join(src, tf)))
+    # -g last on every compile line: STM32CubeMX's toolchain file sets CMAKE_C_FLAGS_RELEASE "-Os -g0", which
+    # comes after anything passed in CMAKE_C_FLAGS. A compiler launcher appends it instead.
+    os.makedirs(out, exist_ok=True)
+    launcher = os.path.join(out, "with-debug-info.sh")
+    with open(launcher, "w", newline="\n") as fh:
+        fh.write('#!/bin/sh\nexec "$@" -g\n')
+    os.chmod(launcher, 0o755)
+    defs += ["-DCMAKE_C_COMPILER_LAUNCHER=" + launcher, "-DCMAKE_CXX_COMPILER_LAUNCHER=" + launcher]
     for cmd in (["cmake", "-S", src, "-B", out, "-G", "Unix Makefiles", *defs],
                 ["cmake", "--build", out, "--parallel", str(os.cpu_count() or 2)]):
         r = subprocess.run(cmd, capture_output=True, text=True)
@@ -222,36 +317,66 @@ def build_cmake(src, out):
     return sum(1 for _, _, fs in os.walk(out) for f in fs if f.endswith(".obj"))
 
 
-def build(ide, out, extra=()):
-    """Compile and link the project; returns the number of objects. Raises RuntimeError on a compile error."""
+_OPT = {"00": "-O0", "0": "-O0", "o0": "-O0", "none": "-O0", "og": "-Og", "debug": "-Og", "os": "-Os",
+        "size": "-Os", "o1": "-O1", "optimize": "-O1", "o2": "-O2", "more": "-O2", "o3": "-O3", "most": "-O3",
+        "ofast": "-Ofast", "oz": "-Oz"}
+
+
+def project_optimization(ide):
+    """The optimisation level of the project's first configuration (usually Debug), as the developer builds
+    it: C99 "inline" functions without an external definition only link at the level they were written for
+    (LCR meter: -Og)."""
+    cfg = _config(ide)
+    for sc, value, _ in _options(ide):
+        if sc.endswith("optimization.level") and ".cpp" not in sc and "gpp" not in sc:
+            level = value.rsplit(".", 1)[-1].lower() if value else ""
+            if level in _OPT:
+                return _OPT[level]
+            break
+    return "-O0" if "debug" in (cfg.get("id") or "").lower() else "-Os"
+
+
+def build(ide, out, extra=(), kind=None, optimization="-Os"):
+    """Compile and link the project; returns the number of objects. Raises RuntimeError on a compile error.
+    kind: "cmake" or "eclipse" to choose when a project has both a CMakePresets.json and a .cproject (a user
+    project that moved to CMake and kept an old .cproject); by default the .cproject wins.
+    optimization: "-Os" (ST examples, like their Release builds) or "project" (the project's own level)."""
     ide, out = os.path.abspath(ide), os.path.abspath(out)
     os.makedirs(out, exist_ok=True)
-    if os.path.isfile(os.path.join(ide, "CMakePresets.json")) and not os.path.isfile(os.path.join(ide, ".cproject")):
+    has_presets = os.path.isfile(os.path.join(ide, "CMakePresets.json"))
+    if kind == "cmake" or (kind is None and has_presets and not os.path.isfile(os.path.join(ide, ".cproject"))):
         return build_cmake(ide, out)
     cpu = cpu_flags(ide)
-    base = cpu + ["-Os", "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + list(extra)
+    opt = project_optimization(ide) if optimization == "project" else optimization
+    base = cpu + [opt, "-g", "-ffunction-sections", "-fdata-sections", "-w", "-MMD"] + list(extra)
     c_flags, asm_flags = base + flags(ide), base + flags(ide, assembler=True)
+    # C++ in user projects, with CubeIDE's defaults for embedded C++
+    cpp_flags = base + ["-fno-exceptions", "-fno-rtti", "-fno-use-cxa-atexit"] + flags(ide, cpp=True)
 
     def cc(item):
         name, path = item
-        obj = "./" + re.sub(r"\.(c|s|S)$", ".o", name).replace(" ", "_")
+        obj = "./" + re.sub(r"\.(c|s|S|cpp|cc|cxx)$", ".o", name).replace(" ", "_")
         os.makedirs(os.path.dirname(os.path.join(out, obj)), exist_ok=True)
-        # STM32CubeIDE runs .s files through the preprocessor too (some include headers or use #if)
-        lang = ["-x", "assembler-with-cpp"] if path.endswith(".s") else []
-        opts = asm_flags if path.endswith((".s", ".S")) else c_flags
-        r = subprocess.run(["arm-none-eabi-gcc", *opts, *lang, "-c", path, "-o", obj],
-                           cwd=out, capture_output=True, text=True)
+        if path.endswith(CPP):
+            cmd = ["arm-none-eabi-g++", *cpp_flags]
+        else:
+            # STM32CubeIDE runs .s files through the preprocessor too (some include headers or use #if)
+            lang = ["-x", "assembler-with-cpp"] if path.endswith(".s") else []
+            cmd = ["arm-none-eabi-gcc", *(asm_flags if path.endswith((".s", ".S")) else c_flags), *lang]
+        r = subprocess.run([*cmd, "-c", path, "-o", obj], cwd=out, capture_output=True, text=True)
         return obj, r.returncode, r.stderr
 
+    srcs = sources(ide)
     with ThreadPoolExecutor(os.cpu_count() or 2) as ex:
-        results = list(ex.map(cc, sources(ide)))
+        results = list(ex.map(cc, srcs))
     failed = [(o, e) for o, rc, e in results if rc]
     if failed:
         raise RuntimeError("\n".join("FAILED {} {}".format(o, e[:800]) for o, e in failed))
     with open(os.path.join(out, "objects.list"), "w") as fh:
         fh.write("\n".join('"%s"' % o for o, _, _ in sorted(results)))
     # Prebuilt libraries can depend on each other (STM32WBA: BLE stack <-> link layer): link them as a group.
-    link = ["arm-none-eabi-gcc", *cpu, "-T" + linker_script(ide), "-Wl,--gc-sections",
+    driver = "arm-none-eabi-g++" if any(p.endswith(CPP) for _, p in srcs) else "arm-none-eabi-gcc"
+    link = [driver, *cpu, "-T" + linker_script(ide), "-Wl,--gc-sections",
             "-Wl,-Map=firmware.map", "--specs=nano.specs", "@objects.list",
             "-Wl,--start-group", *libraries(ide), "-lc", "-lm", "-Wl,--end-group", "-o", "firmware.elf"]
     r = subprocess.run(link, cwd=out, capture_output=True, text=True)

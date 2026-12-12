@@ -37,6 +37,8 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 | (0.4.0+stm32.5) Estimation par `#include` : un en-tête système (`<unistd.h>`, `<io.h>`) résolu vers un fichier de même nom de l'arborescence, d'où un composant en trop | En-têtes système ignorés. Corrigé dans 0.4.0+stm32.6 |
 | (0.4.0+stm32.6) FreeRTOS 10.2.1 garde `tskKERNEL_VERSION_NUMBER "V10.2.0"` : la version lue était 10.2.0 (écart trouvé en comparant au SBOM de ST) | L'en-tête « FreeRTOS Kernel V10.2.1 » fait foi. Corrigé dans 0.4.0+stm32.7 |
 | (0.4.0+stm32.6) Release notes sans « V » (`2.1.1 / 13-March-2026`, STM32Cube 2) : la version d'IAR citée (`V9.60.3`) était lue à la place ; versions précédées d'un nom d'outil retenues en dernier recours | Entrées sans « V » reconnues, versions des outils ignorées. Corrigé dans 0.4.0+stm32.7 |
+| (0.4.0+stm32.7) Une pile USB tierce (CherryUSB) prise pour la bibliothèque USB de ST, à cause de son fichier `usbd_core.c` | Les détecteurs de repli de ST exigent la mention « STMicroelectronics ». Corrigé dans 0.4.0+stm32.8 |
+| (0.4.0+stm32.7) CMSIS-Core 4.x (sans `cmsis_version.h`) non détecté | Version lue dans `core_cmX.h`. Corrigé dans 0.4.0+stm32.8 |
 
 ## Ajouts
 
@@ -49,6 +51,7 @@ Ajouter `--scan` pour chercher les CVE dans le NVD (accès internet requis).
 - Eclipse ThreadX USBX, FileX et LevelX ; bibliothèque USB-PD de ST (cœur et partie propre au composant).
 - Piles sans fil de ST : `STM32_WPAN` (WB, WBA), `STM32_BLE` (WB0), LoRaWAN et SubGHz_Phy (WL).
 - OpenAMP et libmetal (coprocesseurs des MPU), intégration OpenAMP de ST, Sigfox (WL).
+- CherryUSB, Dhara, bibliothèque cryptographique de ST (X-CUBE-CRYPTOLIB) ; CMSIS-Core 4.x.
 - Packages STM32Cube 2 (STM32G5) : HAL2, DFP, packs CMSIS de ST (`.pdsc`) pour les composants sans autre source de version, `part_drivers/`, version du package lue dans le `sbom_cdx.json` de ST.
 - Bibliothèque USB de ST signalée même sans numéro de version.
 - Bibliothèques précompilées (`.a`) présentes dans le binaire.
@@ -85,5 +88,5 @@ FWSBOM_EXAMPLES=F4_SSL_Server python3 -m unittest -v tests/integration/test_stm3
 - LTO : testé seulement avec un fichier `.map` simulé.
 - `--scan` n'a pas été testé en ligne.
 - LibJPEG, HAL, CMSIS, LevelX, USB, USB-PD, piles sans fil de ST, OpenAMP et libmetal n'ont pas de CPE utilisable : aucune recherche de CVE automatique (pour OpenAMP, le NVD utilise des noms de version datés, 2021.10.0, que le fichier VERSION ne donne pas).
-- Les tests d'intégration couvrent 28 familles avec des exemples de ST, et comparent les versions au SBOM publié par ST ; pas STM32V8 (pas de package public), ni de projet CubeMX utilisateur. Voir docs/tests.md.
+- Les tests d'intégration couvrent 28 familles avec des exemples de ST et 6 vrais projets d'utilisateurs, et comparent les versions au SBOM publié par ST ; pas STM32V8 (pas de package public). Voir docs/tests.md.
 - Sans fichiers `.d`, le suivi des `#include` ignore les `#if` : il peut lister un composant en trop.

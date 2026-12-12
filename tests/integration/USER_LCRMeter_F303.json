@@ -1,0 +1,10 @@
+{
+  "CMSIS-Core": "4.30",
+  "FatFs": "R0.11",
+  "FreeRTOS-Kernel": "9.0.0",
+  "STM32 USB Device Library": "",
+  "STM32F3xx CMSIS Device": "2.3.2",
+  "STM32F3xx HAL Driver": "1.5.2",
+  "libgcc": "",
+  "newlib": ""
+}

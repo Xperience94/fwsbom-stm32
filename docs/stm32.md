@@ -128,6 +128,20 @@ documentation seule) aussi.
 Certains composants n'ont aucune version publiée (utilitaires de ST sans release notes, intégration
 OpenAMP de ST) : ils figurent dans le SBOM sans version plutôt que d'en être absents.
 
+## Ce qu'il faut savoir sur un vrai projet
+
+fwsbom a été testé sur de vrais projets d'utilisateurs (voir [tests.md](tests.md)). Ce qu'on y rencontre :
+
+- **Bibliothèques USB de ST sans version.** CubeMX copie leur code sans les release notes : le composant
+  apparaît, mais sans numéro (le `.ioc` donne la version du package, qui permet de la retrouver).
+- **Vos propres bibliothèques.** fwsbom reconnaît les bibliothèques connues où qu'elles soient rangées
+  (`Lib/littlefs`, `Lib/CherryUSB-1.5.2`, `Drivers/Dhara`). Une bibliothèque qu'il ne connaît pas, comme
+  votre code, n'apparaît pas dans le SBOM : elle figure dans la liste des objets « non attribués » que
+  `--summary` affiche, avec leur taille. **Relisez cette liste** : c'est elle qui montre ce que le SBOM ne
+  décrit pas.
+- **Vieux projets.** CMSIS-Core 4.x, FreeRTOS 9, FatFs R0.11 : les versions sont lues dans les fichiers
+  d'époque, sans dépendre de leur format actuel.
+
 ## 5. Exploiter le SBOM
 
 - **Recherche de CVE immédiate** : ajouter `--scan`, ou passer le fichier à Grype
